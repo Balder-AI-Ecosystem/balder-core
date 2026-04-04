@@ -1,0 +1,10 @@
+{
+  "execution_enabled": false,
+  "max_context_files": 4,
+  "model_num_ctx": 4096,
+  "ollama_connect_timeout": 2.0,
+  "ollama_health_timeout": 2.0,
+  "ollama_warmup_timeout": 30,
+  "ollama_generation_timeout": 180,
+  "model_keep_alive": "30m"
+}

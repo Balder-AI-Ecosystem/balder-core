@@ -1,0 +1,26 @@
+{
+  "allowed_extensions": [
+    ".md",
+    ".txt",
+    ".json"
+  ],
+  "max_context_files": 4,
+  "zone_weights": {
+    "knowledge_base.summaries": 3.2,
+    "knowledge_base.concepts": 3.0,
+    "graph_system.architecture_graph": 3.1,
+    "graph_system.dependency_graph": 2.9,
+    "graph_system.relationships": 2.8,
+    "graph_system.decision_graph": 2.7,
+    "graph_system.entities": 2.6,
+    "skills_library": 2.8,
+    "engineering.ai_ml": 2.7,
+    "engineering.software_engineering": 2.5,
+    "projects.ai_dev_system.architecture": 2.4,
+    "core_knowledge": 2.2,
+    "memory.semantic_memory": 2.0,
+    "evaluation.benchmarks": 1.6,
+    "memory.episodic_memory": 1.4,
+    "raw_data": 0.7
+  }
+}

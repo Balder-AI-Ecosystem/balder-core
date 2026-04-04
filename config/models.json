@@ -1,0 +1,5 @@
+{
+  "intent_model": "gemma4:e2b",
+  "reasoning_model": "gemma4:e4b",
+  "fast_model": "gemma4:e2b"
+}
