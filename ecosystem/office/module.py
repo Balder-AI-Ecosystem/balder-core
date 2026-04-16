@@ -22,6 +22,7 @@ from ecosystem.office.context import (
     drive_file_artifact,
     email_draft_artifact,
     gmail_message_artifact,
+    meeting_notes_artifact,
     normalize_context_scope,
     reminder_artifact,
 )
@@ -142,6 +143,11 @@ class OfficeAssistantModule:
                     "status": "ready",
                     "connectors": [],
                 },
+                {
+                    "name": "meeting_notes_summary",
+                    "status": "ready",
+                    "connectors": [],
+                },
             ],
             "counters": {
                 "workflow_count": int(sum(int(value or 0) for value in workflow_counts.values())),
@@ -151,6 +157,7 @@ class OfficeAssistantModule:
                 "calendar_agenda_count": int(workflow_counts.get("calendar_agenda") or 0),
                 "create_calendar_event_count": int(workflow_counts.get("create_calendar_event") or 0),
                 "create_reminder_count": int(workflow_counts.get("create_reminder") or 0),
+                "meeting_notes_summary_count": int(workflow_counts.get("meeting_notes_summary") or 0),
                 "meeting_prep_count": int(workflow_counts.get("meeting_prep") or 0),
                 "daily_brief_count": int(workflow_counts.get("daily_brief") or 0),
                 "send_test_email_count": int(workflow_counts.get("send_test_email") or 0),
@@ -1115,6 +1122,84 @@ class OfficeAssistantModule:
             "reminder_count": len(reminders),
         }
 
+    def meeting_notes_summary(
+        self,
+        *,
+        transcript: str,
+        title: str = "",
+        source: str = "chat",
+        context_scope: dict[str, Any] | None = None,
+        timeout_seconds: int = 20,
+    ) -> dict[str, Any]:
+        del timeout_seconds
+        resolved_transcript = str(transcript or "").strip()
+        resolved_title = str(title or "").strip() or "Meeting notes"
+        resolved_source = str(source or "").strip() or "chat"
+        resolved_scope = normalize_context_scope(context_scope)
+        if not resolved_transcript:
+            return self._record_workflow_result(
+                "meeting_notes_summary",
+                {
+                    "status": "failed",
+                    "detail": "meeting_notes_summary requires transcript text.",
+                    "title": resolved_title,
+                    "source": resolved_source,
+                },
+            )
+        lines = self._meeting_note_lines(resolved_transcript)
+        decisions = self._meeting_note_matches(
+            lines,
+            ("decision", "decided", "quyet dinh", "chot", "agree", "agreed", "thong nhat"),
+            limit=6,
+        )
+        action_items = self._meeting_note_matches(
+            lines,
+            ("action", "todo", "follow up", "owner", "can lam", "viec can lam", "assign", "deadline"),
+            limit=8,
+        )
+        risks = self._meeting_note_matches(
+            lines,
+            ("risk", "blocker", "issue", "problem", "rui ro", "van de", "blocked", "delay"),
+            limit=6,
+        )
+        key_points = self._meeting_key_points(lines, decisions=decisions, action_items=action_items, risks=risks)
+        summary = " ".join(key_points[:3]) if key_points else resolved_transcript[:300]
+        item = {
+            "id": f"meeting-notes-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}",
+            "title": resolved_title,
+            "summary": summary,
+            "source": resolved_source,
+            "decision_count": len(decisions),
+            "action_item_count": len(action_items),
+            "risk_count": len(risks),
+        }
+        artifact = meeting_notes_artifact(item, scope=resolved_scope)
+        result = {
+            "status": "completed",
+            "detail": (
+                f"Summarized meeting notes | decisions={len(decisions)}"
+                f" | actions={len(action_items)} | risks={len(risks)}"
+            ),
+            "title": resolved_title,
+            "source": resolved_source,
+            "summary": summary,
+            "key_points": key_points,
+            "decisions": decisions,
+            "action_items": action_items,
+            "risks": risks,
+            "transcript_chars": len(resolved_transcript),
+            "artifacts": [artifact],
+            "context_pack": build_context_pack(
+                workflow="meeting_notes_summary",
+                status="completed",
+                summary=f"Meeting notes summary for {resolved_title}.",
+                artifacts=[artifact],
+                scope=resolved_scope,
+                recommendations=["Turn action items into reminders or calendar events when deadlines are explicit."],
+            ),
+        }
+        return self._record_workflow_result("meeting_notes_summary", result)
+
     def meeting_prep(
         self,
         *,
@@ -1453,6 +1538,25 @@ class OfficeAssistantModule:
                     observability_events=["office_assistant.create_reminder"],
                 ),
                 CapabilityDescriptor(
+                    name="office_assistant.meeting_notes_summary",
+                    risk_class="read_only",
+                    dry_run_supported=True,
+                    confirmation_required=False,
+                    timeout_seconds=30,
+                    failure_categories=["verification_failed"],
+                    input_schema={
+                        "type": "object",
+                        "required": ["transcript"],
+                        "properties": {
+                            "title": {"type": "string"},
+                            "transcript": {"type": "string"},
+                        },
+                    },
+                    output_schema={"type": "object", "required": ["status", "summary", "action_items"]},
+                    retry_policy="none",
+                    observability_events=["office_assistant.meeting_notes_summary"],
+                ),
+                CapabilityDescriptor(
                     name="office_assistant.meeting_prep",
                     risk_class="read_only",
                     dry_run_supported=True,
@@ -1538,6 +1642,7 @@ class OfficeAssistantModule:
                 "office_assistant.calendar_agenda",
                 "office_assistant.create_calendar_event",
                 "office_assistant.create_reminder",
+                "office_assistant.meeting_notes_summary",
                 "office_assistant.meeting_prep",
                 "office_assistant.send_test_email",
                 "office_assistant.draft_reply",
@@ -1694,6 +1799,46 @@ class OfficeAssistantModule:
             encoding="utf-8",
         )
 
+    @staticmethod
+    def _meeting_note_lines(transcript: str) -> list[str]:
+        raw_lines: list[str] = []
+        for chunk in str(transcript or "").replace("\r", "\n").split("\n"):
+            for part in chunk.split(". "):
+                value = str(part or "").strip(" -:\t\n.")
+                if value:
+                    raw_lines.append(value)
+        return raw_lines
+
+    @staticmethod
+    def _meeting_note_matches(lines: list[str], keywords: tuple[str, ...], *, limit: int) -> list[str]:
+        matches: list[str] = []
+        for line in lines:
+            normalized = line.lower()
+            if any(keyword in normalized for keyword in keywords):
+                matches.append(line)
+            if len(matches) >= limit:
+                break
+        return matches
+
+    @staticmethod
+    def _meeting_key_points(
+        lines: list[str],
+        *,
+        decisions: list[str],
+        action_items: list[str],
+        risks: list[str],
+    ) -> list[str]:
+        selected: list[str] = []
+        for group in (decisions, action_items, risks, lines):
+            for line in group:
+                value = str(line or "").strip()
+                if len(value) < 8 or value in selected:
+                    continue
+                selected.append(value)
+                if len(selected) >= 6:
+                    return selected
+        return selected
+
     def _emit_progress(self, step: str, message: str, payload: dict[str, Any]) -> None:
         if self.event_emitter is None:
             return
@@ -1718,6 +1863,7 @@ class OfficeAssistantModule:
             "calendar_agenda": "OFFICE_CALENDAR_AGENDA",
             "create_calendar_event": "OFFICE_CREATE_CALENDAR_EVENT",
             "create_reminder": "OFFICE_CREATE_REMINDER",
+            "meeting_notes_summary": "OFFICE_MEETING_NOTES_SUMMARY",
             "meeting_prep": "OFFICE_MEETING_PREP",
             "send_test_email": "OFFICE_SEND_TEST_EMAIL",
             "draft_reply": "OFFICE_DRAFT_REPLY",

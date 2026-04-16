@@ -171,6 +171,13 @@ _MEETING_PREP_HINTS = (
     "prep cuoc hop",
     "meeting prep",
 )
+_MEETING_NOTES_HINTS = (
+    "tom tat bien ban hop",
+    "tom tat meeting notes",
+    "meeting notes",
+    "bien ban hop",
+    "meeting minutes",
+)
 _DRIVE_SUMMARY_HINTS = (
     "phan tich bao cao",
     "tom tat bao cao",
@@ -323,6 +330,11 @@ def _looks_like_reminder_request(message: str) -> bool:
 def _looks_like_meeting_prep_request(message: str) -> bool:
     normalized = _normalize(message)
     return any(phrase in normalized for phrase in _MEETING_PREP_HINTS)
+
+
+def _looks_like_meeting_notes_request(message: str) -> bool:
+    normalized = _normalize(message)
+    return any(phrase in normalized for phrase in _MEETING_NOTES_HINTS)
 
 
 def _looks_like_drive_summary_request(message: str) -> bool:
@@ -509,6 +521,31 @@ def _extract_meeting_prep_request(message: str) -> dict[str, Any] | None:
     }
 
 
+def _extract_meeting_notes_request(message: str) -> dict[str, Any] | None:
+    if not _looks_like_meeting_notes_request(message):
+        return None
+    raw = str(message or "").strip()
+    title_pattern = re.compile(r"\b(?:tieu de|title|ten)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    body_pattern = re.compile(r"\b(?:noi dung|transcript|notes|bien ban)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    body_match = body_pattern.search(raw)
+    explicit_body_pattern = re.compile(r"\b(?:noi dung|transcript|notes)\b(?:\s+(?:la|lÃ))?\s*[:\-]?", re.IGNORECASE)
+    body_match = explicit_body_pattern.search(raw) or body_match
+    if body_match is None:
+        return None
+    title = "Meeting notes"
+    title_match = title_pattern.search(raw)
+    if title_match is not None and title_match.start() < body_match.start():
+        title = _clean_value(raw[title_match.end() : body_match.start()]) or title
+    transcript = _clean_value(raw[body_match.end() :])
+    if len(transcript) < 20:
+        return None
+    return {
+        "title": title,
+        "transcript": transcript,
+        "source": "chat",
+    }
+
+
 def _extract_drive_summary_request(message: str) -> dict[str, Any] | None:
     if not _looks_like_drive_summary_request(message):
         return None
@@ -607,6 +644,33 @@ def _format_meeting_prep_content(payload: dict[str, Any]) -> str:
         for item in checklist[:4]:
             lines.append(f"- {str(item).strip()}")
     _append_context_evidence(lines, payload)
+    return "\n".join(lines)
+
+
+def _format_meeting_notes_content(payload: dict[str, Any]) -> str:
+    status = str(payload.get("status") or "").strip()
+    if status != "completed":
+        return str(payload.get("detail") or "Khong the tom tat bien ban hop luc nay.").strip()
+    lines = [
+        f"Meeting notes summary: {str(payload.get('title') or 'Meeting notes').strip()}",
+        f"Tom tat: {str(payload.get('summary') or '').strip()}",
+    ]
+    decisions = list(payload.get("decisions") or [])
+    if decisions:
+        lines.append("Quyet dinh:")
+        for item in decisions[:4]:
+            lines.append(f"- {str(item).strip()}")
+    action_items = list(payload.get("action_items") or [])
+    if action_items:
+        lines.append("Action items:")
+        for item in action_items[:5]:
+            lines.append(f"- {str(item).strip()}")
+    risks = list(payload.get("risks") or [])
+    if risks:
+        lines.append("Rui ro/blockers:")
+        for item in risks[:4]:
+            lines.append(f"- {str(item).strip()}")
+    _append_context_evidence(lines, payload, limit=1)
     return "\n".join(lines)
 
 
@@ -1096,6 +1160,8 @@ def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
         return _format_calendar_agenda_content(payload)
     if mode == "meeting_prep":
         return _format_meeting_prep_content(payload)
+    if mode == "meeting_notes_summary":
+        return _format_meeting_notes_content(payload)
     if mode == "drive_summary":
         return _format_drive_summary_content(payload)
     if mode == "daily_brief":
@@ -1705,6 +1771,38 @@ async def try_handle_office_turn(
             turn_note=turn_note,
             content=_office_result_content(payload, mode="calendar_agenda"),
             action="office_calendar_agenda",
+            office_detail=payload,
+            pending_action=None,
+            event_emitter=event_emitter,
+        )
+
+    meeting_notes_request = _extract_meeting_notes_request(message)
+    if meeting_notes_request is not None:
+        with trace_span("office_meeting_notes_summary", label="Office Meeting Notes Summary"):
+            emit_event(
+                "progress",
+                {
+                    "step": "OFFICE_MEETING_NOTES_SUMMARY",
+                    "message": f"Summarizing meeting notes for {meeting_notes_request['title']}.",
+                },
+            )
+            payload = await asyncio.to_thread(
+                office_module.meeting_notes_summary,
+                title=str(meeting_notes_request.get("title") or ""),
+                transcript=str(meeting_notes_request.get("transcript") or ""),
+                source=str(meeting_notes_request.get("source") or "chat"),
+                context_scope=context_scope,
+                timeout_seconds=20,
+            )
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(payload, mode="meeting_notes_summary"),
+            action="office_meeting_notes_summary",
             office_detail=payload,
             pending_action=None,
             event_emitter=event_emitter,

@@ -135,6 +135,19 @@ class _FakeOfficeModule:
             "context_pack": {"citations": []},
         }
 
+    def meeting_notes_summary(self, **kwargs):
+        self.calls.append(("meeting_notes_summary", dict(kwargs)))
+        return {
+            "status": "completed",
+            "title": kwargs.get("title") or "Meeting notes",
+            "summary": "Decision: renew the client plan. Action: Alice sends proposal.",
+            "decisions": ["Decision: renew the client plan"],
+            "action_items": ["Action: Alice sends proposal"],
+            "risks": ["Risk: legal review may delay signature"],
+            "artifacts": [{"artifact_id": "meeting-notes-1", "label": "Renewal Sync"}],
+            "context_pack": {"citations": [{"label": "office_assistant:Renewal Sync", "url": ""}]},
+        }
+
 
 def _prior_office_stats_turn() -> list[dict]:
     return [
@@ -452,6 +465,35 @@ class OfficeTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(office.calls[0][1]["title"], "Send renewal proposal")
         self.assertEqual(result["pending_action"]["status"], "cleared")
         self.assertIn("Da luu reminder", result["content"])
+
+    async def test_meeting_notes_request_routes_to_summary(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message=(
+                "tom tat bien ban hop tieu de Renewal Sync noi dung "
+                "Decision: renew the client plan. Action: Alice sends proposal. "
+                "Risk: legal review may delay signature."
+            ),
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_meeting_notes_summary")
+        self.assertEqual(office.calls[0][0], "meeting_notes_summary")
+        self.assertEqual(office.calls[0][1]["title"], "Renewal Sync")
+        self.assertIn("Action items:", result["content"])
+        self.assertIsNone(result["pending_action"])
 
 
 if __name__ == "__main__":

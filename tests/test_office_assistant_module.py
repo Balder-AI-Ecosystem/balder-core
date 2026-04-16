@@ -465,6 +465,44 @@ class OfficeAssistantModuleTests(unittest.TestCase):
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_meeting_notes_summary_extracts_decisions_actions_and_risks(self) -> None:
+        root, state_dir, outputs_dir = self._make_state_dir("meeting_notes")
+        try:
+            module = OfficeAssistantModule(
+                state_dir=state_dir,
+                outputs_dir=outputs_dir,
+                google_workspace_manager=_FakeGoogleWorkspaceManager(),
+            )
+
+            payload = module.meeting_notes_summary(
+                title="Renewal Sync",
+                transcript=(
+                    "Decision: renew the client plan for one quarter. "
+                    "Action: Alice to send the proposal by Friday. "
+                    "Risk: legal review may delay signature. "
+                    "Bob will prepare pricing options."
+                ),
+                context_scope={
+                    "session_id": "telegram:42",
+                    "channel_id": "telegram",
+                    "provider": "telegram",
+                    "user_id": "42",
+                },
+            )
+
+            self.assertEqual(payload["status"], "completed")
+            self.assertEqual(payload["title"], "Renewal Sync")
+            self.assertIn("renew the client plan", payload["summary"])
+            self.assertEqual(len(payload["decisions"]), 1)
+            self.assertEqual(len(payload["action_items"]), 1)
+            self.assertEqual(len(payload["risks"]), 1)
+            self.assertEqual(payload["artifacts"][0]["artifact_type"], "meeting_notes_summary")
+            self.assertEqual(payload["context_pack"]["counts_by_type"]["meeting_notes_summary"], 1)
+            record = self._read_json(payload["audit_record_path"])
+            self.assertEqual(record["workflow"], "meeting_notes_summary")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_meeting_prep_combines_calendar_email_and_drive(self) -> None:
         root, state_dir, outputs_dir = self._make_state_dir("meeting_prep")
         try:

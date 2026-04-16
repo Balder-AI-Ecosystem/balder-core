@@ -191,6 +191,26 @@ def reminder_artifact(item: dict[str, Any], *, scope: dict[str, Any] | None = No
     )
 
 
+def meeting_notes_artifact(item: dict[str, Any], *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
+    payload = dict(item or {})
+    title = str(payload.get("title") or "").strip() or "Meeting notes"
+    summary = str(payload.get("summary") or "").strip()
+    return build_artifact(
+        artifact_id=str(payload.get("id") or f"meeting_notes:{title}").strip(),
+        artifact_type="meeting_notes_summary",
+        source="office_assistant",
+        title=title,
+        summary=summary,
+        scope=scope,
+        metadata={
+            "decision_count": int(payload.get("decision_count") or 0),
+            "action_item_count": int(payload.get("action_item_count") or 0),
+            "risk_count": int(payload.get("risk_count") or 0),
+            "source": str(payload.get("source") or "").strip() or "chat",
+        },
+    )
+
+
 def email_draft_artifact(
     *,
     recipient: str,
