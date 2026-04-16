@@ -1,1 +1,1 @@
-"""Configuration helpers."""
+from .settings import get_settings, Settings

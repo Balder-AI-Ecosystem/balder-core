@@ -1,5 +1,36 @@
 {
-  "intent_model": "gemma4:e2b",
-  "reasoning_model": "gemma4:e4b",
-  "fast_model": "gemma4:e2b"
+  "roles": {
+    "intent_router": "gemma4:26b-moe-iq3xs",
+    "planner_reasoner": "kimi-k2.5:cloud",
+    "fast_responder": "gemma4:e2b",
+    "coder": "kimi-k2.5:cloud",
+    "critic": "kimi-k2.5:cloud",
+    "judge": "kimi-k2.5:cloud",
+    "research_synthesizer": "kimi-k2.5:cloud",
+    "signal_triager": "gemma4:e2b",
+    "memory_manager": "gemma4:e2b",
+    "eval_grader": "kimi-k2.5:cloud",
+    "vision_analyst": "gemma4:e2b"
+  },
+  "physical_models": {
+    "gemma4:e2b": {
+      "quality_tier": "fast",
+      "cost_tier": "low",
+      "latency_tier": "low"
+    },
+    "gemma4:26b-moe-iq3xs": {
+      "quality_tier": "deep",
+      "cost_tier": "high",
+      "latency_tier": "high"
+    },
+    "kimi-k2.5:cloud": {
+      "quality_tier": "deep",
+      "cost_tier": "cloud",
+      "latency_tier": "cloud"
+    }
+  },
+  "intent_model": "gemma4:26b-moe-iq3xs",
+  "reasoning_model": "kimi-k2.5:cloud",
+  "fast_model": "gemma4:e2b",
+  "coder_model": "kimi-k2.5:cloud"
 }

@@ -1,6 +1,9 @@
+import asyncio
 from dataclasses import asdict, dataclass
+import unicodedata
 from typing import Any
 
+from ecosystem.cognition.context_capsule import resolve_with_context_capsule
 from ecosystem.llm.client import LLMClient
 from ecosystem.llm.models import get_model_roles
 
@@ -20,6 +23,16 @@ class IntentDecision:
         return asdict(self)
 
 
+@dataclass
+class TurnMeaning:
+    meaning: str
+    rewritten_message: str
+    confidence: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 INTENT_SYSTEM_PROMPT = """You are the intent router for a local autonomous AI system.
 
 Use Gemma 4 E2B strengths:
@@ -30,8 +43,8 @@ Use Gemma 4 E2B strengths:
 
 Return JSON only using this schema:
 {
-  "mode": "chat|research|plan|execute",
-  "intent": "short_snake_case_label",
+  "mode": "chat|research|plan|execute|causal",
+  "intent": "short_snake_case_label (e.g. causal_analysis)",
   "complexity": "low|medium|high",
   "needs_knowledge": true,
   "needs_execution": false,
@@ -40,69 +53,325 @@ Return JSON only using this schema:
   "confidence": 0.0
 }
 """
+EVOLUTION_PHRASES = (
+    "tu nang cap",
+    "nang cap chinh minh",
+    "tu hoc",
+    "tien hoa",
+    "tu toi uu",
+    "self upgrade",
+    "upgrade yourself",
+    "evolve",
+)
+PLAN_PHRASES = ("plan", "architecture", "design", "refactor", "structure")
+RESEARCH_PHRASES = ("research", "benchmark", "compare", "docs", "documentation", "lab")
+EXECUTION_PHRASES = (
+    "run",
+    "execute",
+    "delete",
+    "remove",
+    "write",
+    "edit",
+    "chay",
+    "thuc thi",
+    "sua",
+    "chinh sua",
+    "xoa",
+    "viet",
+    "cap nhat",
+    "doi ten",
+    "ghi de",
+)
+CAUSAL_PHRASES = ("why", "tai sao", "cause", "nguyen nhan", "ly do", "loi gi")
+HIGH_COMPLEXITY_PHRASES = ("architecture", "system", "ecosystem", "kien truc", "he thong")
+DIRECT_CHAT_PHRASES = (
+    "hello",
+    "hi",
+    "hey",
+    "alo",
+    "xin chao",
+    "chao",
+    "ban la ai",
+    "ban ten gi",
+    "ban co the lam gi",
+    "cam on",
+    "thanks",
+    "thank you",
+    "ping",
+    "test",
+)
+LIVE_NEWS_TOPICS = ("ai", "tri tue nhan tao", "tin")
+LIVE_NEWS_MARKERS = (
+    "hom nay",
+    "ngay hom nay",
+    "tin moi",
+    "moi nhat",
+    "vua moi",
+    "breaking",
+    "latest",
+)
+SHORT_CONTEXTUAL_REPLIES = {
+    "co",
+    "khong",
+    "duoc",
+    "roi",
+    "uh",
+    "u",
+    "uk",
+    "ung",
+    "tiep",
+    "tiep di",
+    "yes",
+    "no",
+    "ok",
+    "oke",
+    "okay",
+}
+CONTEXT_DEPENDENT_CONFIRMATIONS = (
+    "ok",
+    "oke",
+    "okay",
+    "lam di",
+    "do it",
+    "tiep",
+    "continue",
+)
+INTENT_ROUTER_TIMEOUT_SECONDS = 25
+MEANING_ROUTER_TIMEOUT_SECONDS = 20
+FORCED_MODE_PREFIXES = {
+    "research:": "research",
+    "lab:": "research",
+    "evolve:": "research",
+}
 
 
-def analyze_intent(message: str, client: LLMClient | None = None) -> IntentDecision:
+async def analyze_intent(
+    message: str,
+    client: LLMClient | None = None,
+    context: str = "",
+    forced_model: str | None = None,
+) -> IntentDecision:
     llm = client or LLMClient()
     models = get_model_roles()
+    model_to_use = forced_model or models["intent"]
+
+    normalized = _normalize_for_match(message)
+    forced_mode, clean_message = _extract_forced_mode(message, normalized)
+    meaning = await resolve_turn_meaning(clean_message, context=context, client=llm, forced_model=model_to_use)
+    clean_message = meaning.rewritten_message or clean_message
+    normalized_clean = _normalize_for_match(clean_message)
+    is_evolution = _contains_any(normalized_clean, EVOLUTION_PHRASES)
+
+    if is_evolution:
+        forced_mode = "research"
+        if len(clean_message.strip()) < 50:
+            clean_message = (
+                f"{clean_message}. "
+                "Diagnose the current system, identify concrete logic gaps, and propose safe fixes."
+            )
+
+    quick_decision = quick_intent(clean_message, context=context)
+    if quick_decision is not None:
+        return _finalize_decision(quick_decision, forced_mode=forced_mode, is_evolution=is_evolution)
+
     try:
-        raw = llm.generate(
-            message,
-            model=models["intent"],
-            system_prompt=INTENT_SYSTEM_PROMPT,
-            json_format=True,
-            temperature=0.0,
-            timeout=60,
+        system_prompt = INTENT_SYSTEM_PROMPT
+        if context:
+            system_prompt += f"\n[RECENT_CONTEXT]\n{context}\n"
+            system_prompt += (
+                "If the message is a short confirmation (for example 'ok' or 'do it'), "
+                "set refined_query to the concrete task described in the recent context."
+            )
+
+        raw = await asyncio.wait_for(
+            llm.generate(
+                clean_message,
+                model=model_to_use,
+                system_prompt=system_prompt,
+                json_format=True,
+                temperature=0.0,
+                timeout=INTENT_ROUTER_TIMEOUT_SECONDS,
+            ),
+            timeout=INTENT_ROUTER_TIMEOUT_SECONDS + 5,
         )
         data = llm.parse_json(raw)
-        return IntentDecision(
-            mode=_pick(data.get("mode"), {"chat", "research", "plan", "execute"}, "chat"),
+        decision = IntentDecision(
+            mode=_pick(data.get("mode"), {"chat", "research", "plan", "execute", "causal"}, "chat"),
             intent=str(data.get("intent") or "general_chat"),
             complexity=_pick(data.get("complexity"), {"low", "medium", "high"}, "medium"),
             needs_knowledge=bool(data.get("needs_knowledge")),
             needs_execution=bool(data.get("needs_execution")),
-            refined_query=str(data.get("refined_query") or message),
+            refined_query=str(data.get("refined_query") or clean_message),
             answer_model=_pick(data.get("answer_model"), {"fast", "reasoning"}, "reasoning"),
             confidence=float(data.get("confidence") or 0.0),
         )
+        return _finalize_decision(decision, forced_mode=forced_mode, is_evolution=is_evolution)
     except Exception:
-        return fallback_intent(message)
+        decision = fallback_intent(clean_message if forced_mode else message)
+        return _finalize_decision(decision, forced_mode=forced_mode, is_evolution=is_evolution)
+
+
+async def resolve_turn_meaning(
+    message: str,
+    *,
+    context: str = "",
+    client: LLMClient | None = None,
+    forced_model: str | None = None,
+) -> TurnMeaning:
+    result = await resolve_with_context_capsule(
+        message,
+        context=context,
+        client=client,
+        forced_model=forced_model,
+    )
+    return TurnMeaning(
+        meaning=result.meaning,
+        rewritten_message=result.rewritten_message,
+        confidence=result.confidence,
+    )
 
 
 def fallback_intent(message: str) -> IntentDecision:
-    lowered = message.lower()
-    research_words = {"research", "benchmark", "compare", "docs", "documentation"}
-    plan_words = {"plan", "architecture", "design", "refactor", "structure"}
-    exec_words = {"run", "execute", "delete", "remove", "write", "edit"}
+    normalized = _normalize_for_match(message)
+    is_evolution = _contains_any(normalized, EVOLUTION_PHRASES)
 
-    if any(word in lowered for word in plan_words):
+    if _contains_any(normalized, PLAN_PHRASES):
         mode = "plan"
         intent = "architecture_planning"
         answer_model = "reasoning"
-    elif any(word in lowered for word in research_words):
+    elif is_evolution:
+        mode = "research"
+        intent = "internal_evolution"
+        answer_model = "reasoning"
+    elif _contains_any(normalized, RESEARCH_PHRASES):
         mode = "research"
         intent = "knowledge_lookup"
         answer_model = "reasoning"
-    elif any(word in lowered for word in exec_words):
+    elif _contains_any(normalized, EXECUTION_PHRASES):
         mode = "execute"
         intent = "workspace_action"
+        answer_model = "reasoning"
+    elif _contains_any(normalized, CAUSAL_PHRASES):
+        mode = "causal"
+        intent = "causal_analysis"
         answer_model = "reasoning"
     else:
         mode = "chat"
         intent = "general_chat"
         answer_model = "fast"
 
-    complexity = "high" if any(word in lowered for word in {"architecture", "system", "ecosystem"}) else "medium"
+    complexity = "high" if is_evolution or _contains_any(normalized, HIGH_COMPLEXITY_PHRASES) else "medium"
     return IntentDecision(
         mode=mode,
         intent=intent,
         complexity=complexity,
-        needs_knowledge=mode in {"research", "plan"},
+        needs_knowledge=mode in {"research", "plan", "causal"},
         needs_execution=mode == "execute",
         refined_query=message,
         answer_model=answer_model,
         confidence=0.45,
     )
+
+
+def quick_intent(message: str, *, context: str = "") -> IntentDecision | None:
+    normalized = _normalize_for_match(message)
+    if not normalized:
+        return IntentDecision(
+            mode="chat",
+            intent="general_chat",
+            complexity="low",
+            needs_knowledge=False,
+            needs_execution=False,
+            refined_query=message,
+            answer_model="fast",
+            confidence=0.9,
+        )
+
+    if context and normalized in CONTEXT_DEPENDENT_CONFIRMATIONS:
+        return None
+
+    if _looks_like_live_news_request(normalized):
+        return IntentDecision(
+            mode="research",
+            intent="search_ai_news_today",
+            complexity="medium",
+            needs_knowledge=True,
+            needs_execution=False,
+            refined_query=message,
+            answer_model="reasoning",
+            confidence=0.94,
+        )
+
+    if _contains_any(
+        normalized,
+        EVOLUTION_PHRASES + PLAN_PHRASES + RESEARCH_PHRASES + EXECUTION_PHRASES + CAUSAL_PHRASES,
+    ):
+        return None
+
+    if normalized in DIRECT_CHAT_PHRASES:
+        return IntentDecision(
+            mode="chat",
+            intent="general_chat",
+            complexity="low",
+            needs_knowledge=False,
+            needs_execution=False,
+            refined_query=message,
+            answer_model="fast",
+            confidence=0.92,
+        )
+
+    return None
+
+
+def _finalize_decision(
+    decision: IntentDecision,
+    *,
+    forced_mode: str | None,
+    is_evolution: bool,
+) -> IntentDecision:
+    if forced_mode:
+        decision.mode = forced_mode
+        decision.needs_knowledge = True
+        decision.answer_model = "reasoning"
+    if is_evolution:
+        decision.intent = "internal_evolution"
+        decision.mode = "research"
+        decision.complexity = "high"
+        decision.needs_knowledge = True
+        decision.needs_execution = False
+        decision.answer_model = "reasoning"
+    return decision
+
+
+def _normalize_for_match(text: str) -> str:
+    lowered = text.lower().strip()
+    folded = unicodedata.normalize("NFKD", lowered)
+    return "".join(ch for ch in folded if not unicodedata.combining(ch))
+
+
+def _contains_any(text: str, phrases: tuple[str, ...]) -> bool:
+    return any(phrase in text for phrase in phrases)
+
+
+def _looks_like_live_news_request(normalized: str) -> bool:
+    has_topic = any(topic in normalized for topic in LIVE_NEWS_TOPICS)
+    has_news = "tin" in normalized or "news" in normalized
+    has_recency = any(marker in normalized for marker in LIVE_NEWS_MARKERS) or normalized.startswith("nay ")
+    return (has_topic or has_news) and has_recency
+
+
+def _looks_like_contextual_reply(normalized: str) -> bool:
+    if normalized in SHORT_CONTEXTUAL_REPLIES:
+        return True
+    tokens = normalized.split()
+    return 0 < len(tokens) <= 3 and all(token in SHORT_CONTEXTUAL_REPLIES for token in tokens)
+
+
+def _extract_forced_mode(message: str, normalized: str) -> tuple[str | None, str]:
+    for prefix, mode in FORCED_MODE_PREFIXES.items():
+        if normalized.startswith(prefix):
+            return mode, message.split(":", 1)[1].strip()
+    return None, message
 
 
 def _pick(value: Any, allowed: set[str], fallback: str) -> str:

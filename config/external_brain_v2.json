@@ -1,0 +1,165 @@
+{
+  "knowledge_contract_version": "v2",
+  "allowed_extensions": [
+    ".md",
+    ".txt",
+    ".json"
+  ],
+  "max_context_files": 4,
+  "zone_weights": {
+    "knowledge_base.summaries": 3.2,
+    "knowledge_base.concepts": 3.0,
+    "knowledge_base.qa_pairs": 2.8,
+    "graph_system.architecture_graph": 3.1,
+    "graph_system.dependency_graph": 2.9,
+    "graph_system.relationships": 2.8,
+    "graph_system.decision_graph": 2.7,
+    "graph_system.entities": 2.6,
+    "skills_library": 2.8,
+    "engineering.ai_ml": 2.7,
+    "engineering.software_engineering": 2.5,
+    "core_knowledge": 2.2,
+    "projects.ai_dev_system.architecture": 2.4,
+    "memory.semantic_memory": 2.0,
+    "memory.episodic_memory": 1.4,
+    "evaluation.benchmarks": 1.6,
+    "raw_data": 0.7,
+    "world.canonical.summaries": 3.2,
+    "world.canonical.concepts": 3.0,
+    "world.canonical.qa_pairs": 2.8,
+    "world.filtered": 1.6,
+    "world.raw": 0.7,
+    "self.system_map.architecture": 3.1,
+    "self.system_map.dependencies": 2.9,
+    "self.system_map.relationships": 2.8,
+    "self.system_map.decisions": 2.7,
+    "self.system_map.entities": 2.6,
+    "procedural": 2.8,
+    "user": 1.8
+  },
+  "metadata_bonus": {
+    "tags": 0.4,
+    "source": 0.2,
+    "summary": 0.6,
+    "trust_score_multiplier": 0.35,
+    "freshness": {
+      "fresh_bonus": 0.25,
+      "stale_penalty": 0.35
+    },
+    "source_type": {
+      "local_repo": 0.3,
+      "canonical": 0.25,
+      "reference": 0.1,
+      "workflow": 0.25,
+      "system_map": 0.25,
+      "filtered": 0.05,
+      "raw": -0.25,
+      "eval": -0.15,
+      "policy": -0.1,
+      "index": -0.1
+    },
+    "verification_status": {
+      "verified": 0.3,
+      "triaged": 0.1,
+      "draft": 0.0,
+      "raw": -0.2
+    }
+  },
+  "lane_aliases": {
+    "world": [
+      "world",
+      "knowledge_base",
+      "core_knowledge",
+      "engineering",
+      "raw_data",
+      "knowledge_expansion",
+      "research_library",
+      "projects.other_projects",
+      "projects.content_factory"
+    ],
+    "self": [
+      "self",
+      "graph_system",
+      "projects.ai_dev_system",
+      "memory.failures_lessons"
+    ],
+    "procedural": [
+      "procedural",
+      "skills_library"
+    ],
+    "user": [
+      "user",
+      "memory.episodic_memory",
+      "memory.working_memory_cache"
+    ],
+    "control": [
+      "control",
+      "configs",
+      "evaluation"
+    ],
+    "index": [
+      "index",
+      "indexing"
+    ]
+  },
+  "lane_order": {
+    "world": [
+      "world",
+      "procedural",
+      "self"
+    ],
+    "self": [
+      "self",
+      "procedural",
+      "world"
+    ],
+    "procedural": [
+      "procedural",
+      "self",
+      "world"
+    ],
+    "user": [
+      "user",
+      "procedural",
+      "self"
+    ]
+  },
+  "compatibility_map": {
+    "knowledge_base.concepts": "world.canonical.concepts",
+    "knowledge_base.summaries": "world.canonical.summaries",
+    "knowledge_base.qa_pairs": "world.canonical.qa_pairs",
+    "knowledge_base": "world.canonical",
+    "raw_data": "world.raw",
+    "core_knowledge": "world.domain",
+    "engineering": "world.domain.engineering",
+    "knowledge_expansion.filtered_knowledge": "world.filtered",
+    "knowledge_expansion.auto_updates": "world.raw.auto_updates",
+    "knowledge_expansion": "world.filtered",
+    "research_library": "world.filtered",
+    "graph_system.architecture_graph": "self.system_map.architecture",
+    "graph_system.dependency_graph": "self.system_map.dependencies",
+    "graph_system.relationships": "self.system_map.relationships",
+    "graph_system.decision_graph": "self.system_map.decisions",
+    "graph_system.entities": "self.system_map.entities",
+    "graph_system": "self.system_map",
+    "skills_library.coding_skills": "procedural.coding_playbooks",
+    "skills_library.reasoning_patterns": "procedural.prompt_patterns",
+    "skills_library.prompt_templates": "procedural.prompt_patterns",
+    "skills_library.workflows": "procedural.workflows",
+    "skills_library.automation_scripts": "procedural.automation",
+    "skills_library": "procedural",
+    "memory.episodic_memory": "user.episodic_notes",
+    "memory.working_memory_cache": "user.profile",
+    "memory.semantic_memory": "world.canonical.references",
+    "memory.failures_lessons": "self.incidents.lessons",
+    "projects.ai_dev_system.architecture": "self.system_map.architecture",
+    "projects.ai_dev_system.agents": "self.capability.agents",
+    "projects.ai_dev_system.pipeline": "self.capability.pipeline",
+    "projects.ai_dev_system": "self.capability",
+    "projects.content_factory": "world.domain.projects.content_factory",
+    "projects.other_projects": "world.domain.projects.other_projects",
+    "evaluation": "control.evaluation",
+    "configs": "control",
+    "indexing": "index"
+  }
+}

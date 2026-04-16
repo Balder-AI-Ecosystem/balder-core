@@ -1,0 +1,248 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from ecosystem.runtime.office_turns import try_handle_office_turn
+
+
+class _FakeMemoryModule:
+    def assess_grounding(self, kb, hits, *, primary_lane: str):
+        del kb, hits
+        return {"mode": primary_lane, "confidence": 1.0}
+
+    def save_history_message(self, history, role: str, content: str, meta=None) -> None:
+        history.saved.append({"role": role, "content": content, "meta": meta or {}})
+
+    def knowledge_conflict_score(self, kb) -> float:
+        del kb
+        return 0.0
+
+
+class _FakeOfficeModule:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def email_stats_today(self, **kwargs):
+        self.calls.append(("email_stats_today", dict(kwargs)))
+        return {
+            "status": "completed",
+            "message_count": 3,
+            "stats": {
+                "unread_count": 1,
+                "important_count": 1,
+                "attention_count": 2,
+                "attachment_count": 1,
+            },
+            "top_senders": [{"sender": "Boss <boss@example.com>", "count": 2}],
+            "items": [
+                {
+                    "id": "msg-1",
+                    "thread_id": "thread-1",
+                    "subject": "Budget approval",
+                    "from": "Boss <boss@example.com>",
+                    "date": "2026-04-16T08:00:00Z",
+                    "snippet": "Need approval before noon.",
+                    "category": "action",
+                    "web_url": "https://mail.google.com/mail/u/0/#inbox/msg-1",
+                }
+            ],
+            "context_pack": {
+                "citations": [{"label": "gmail:Boss update", "url": "https://mail.google.com/mail/u/0/#inbox/msg-1"}],
+            },
+        }
+
+    def email_triage(self, **kwargs):
+        self.calls.append(("email_triage", dict(kwargs)))
+        return {
+            "status": "completed",
+            "message_count": 2,
+            "attention_count": 1,
+            "items": [{"category": "action"}],
+            "context_pack": {"citations": []},
+        }
+
+    def draft_reply(self, **kwargs):
+        self.calls.append(("draft_reply", dict(kwargs)))
+        return {
+            "status": "completed",
+            "message_id": kwargs.get("message_id") or "",
+            "draft": {
+                "recipient": "boss@example.com",
+                "subject": "Re: Budget approval",
+                "body_text": "Hi Boss,\nI will review and confirm before noon.",
+                "thread_id": "thread-1",
+            },
+            "artifacts": [{"artifact_id": "gmail:draft:msg-1", "label": "Draft reply"}],
+            "context_pack": {
+                "citations": [{"label": "gmail:Budget approval", "url": "https://mail.google.com/mail/u/0/#inbox/msg-1"}],
+            },
+        }
+
+
+def _prior_office_stats_turn() -> list[dict]:
+    return [
+        {
+            "role": "assistant",
+            "content": "Thong ke email hom nay: 1 email.",
+            "meta": {
+                "action": "office_email_stats_today",
+                "office_action": {
+                    "status": "completed",
+                    "message_count": 1,
+                    "items": [
+                        {
+                            "id": "msg-1",
+                            "thread_id": "thread-1",
+                            "subject": "Budget approval",
+                            "from": "Boss <boss@example.com>",
+                            "date": "2026-04-16T08:00:00Z",
+                            "snippet": "Need approval before noon.",
+                            "category": "action",
+                            "web_url": "https://mail.google.com/mail/u/0/#inbox/msg-1",
+                        }
+                    ],
+                    "context_pack": {"citations": []},
+                },
+            },
+        }
+    ]
+
+
+class OfficeTurnTests(unittest.IsolatedAsyncioTestCase):
+    async def test_email_stats_request_routes_to_email_stats_today(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="thong ke email hom nay giup toi",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_email_stats_today")
+        self.assertEqual(office.calls[0][0], "email_stats_today")
+        self.assertEqual(office.calls[0][1]["query"], "newer_than:1d")
+        self.assertIn("Thong ke email hom nay: 3 email.", result["content"])
+        self.assertEqual(history.saved[0]["meta"]["office_action"]["message_count"], 3)
+
+    async def test_inbox_triage_still_routes_to_email_triage(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="kiem tra inbox giup toi",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_email_triage")
+        self.assertEqual(office.calls[0][0], "email_triage")
+        self.assertIn("Da thong ke 2 email", result["content"])
+
+    async def test_email_field_interaction_text_does_not_route_to_office_stats(self) -> None:
+        result = await try_handle_office_turn(
+            message="dien Email = demo@example.com tren facebook",
+            session_id="telegram:42",
+            turn_note={},
+            history=SimpleNamespace(saved=[]),
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=_FakeOfficeModule(),
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNone(result)
+
+    async def test_followup_detail_resolves_first_email_from_previous_office_action(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="chi tiet cai dau tien",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=_prior_office_stats_turn(),
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_followup_detail")
+        self.assertEqual(office.calls, [])
+        self.assertIn("Budget approval", result["content"])
+        self.assertIn("Boss <boss@example.com>", result["content"])
+        self.assertIn("Need approval before noon.", result["content"])
+        self.assertEqual(history.saved[0]["meta"]["office_action"]["selected_item"]["id"], "msg-1")
+
+    async def test_followup_draft_reply_uses_previous_email_item(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="soan tra loi nguoi do",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=_prior_office_stats_turn(),
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_draft_reply")
+        self.assertEqual(office.calls[0][0], "draft_reply")
+        self.assertEqual(office.calls[0][1]["message_id"], "msg-1")
+        self.assertEqual(result["pending_action"]["control_mode"], "office")
+        self.assertEqual(result["pending_action"]["action"], "send_email_confirmation")
+        self.assertIn("Neu dong y", result["content"])
+
+    async def test_followup_detail_without_office_context_is_ignored(self) -> None:
+        result = await try_handle_office_turn(
+            message="chi tiet cai dau tien",
+            session_id="telegram:42",
+            turn_note={},
+            history=SimpleNamespace(saved=[]),
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=_FakeOfficeModule(),
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNone(result)
+
+
+if __name__ == "__main__":
+    unittest.main()

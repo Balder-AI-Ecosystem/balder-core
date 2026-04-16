@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "JARVIS Browser Bridge",
+  "version": "0.1.0",
+  "description": "Bridge the local JARVIS runtime to a Chromium browser tab for observation and interaction.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "http://127.0.0.1:8002/*",
+    "http://localhost:8002/*"
+  ],
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

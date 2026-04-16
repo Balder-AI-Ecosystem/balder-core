@@ -1,10 +1,95 @@
 {
   "execution_enabled": false,
   "max_context_files": 4,
-  "model_num_ctx": 4096,
+  "model_num_ctx": 32768,
   "ollama_connect_timeout": 2.0,
   "ollama_health_timeout": 2.0,
   "ollama_warmup_timeout": 30,
   "ollama_generation_timeout": 180,
-  "model_keep_alive": "30m"
+  "model_keep_alive": "30m",
+  "lab_max_iterations": 10,
+  "lab_sandbox_mode": "docker",
+  "lab_docker_image": "jarvis-lab:latest",
+  "scheduler_idle_minutes": 5,
+  "watchdog_interval_seconds": 60,
+  "autonomy_stuck_minutes": 20,
+  "service_host": "0.0.0.0",
+  "service_port": 8002,
+  "service_restart_delay_seconds": 5,
+  "service_unhealthy_grace_cycles": 3,
+  "service_bootstrap": {
+    "enabled": true,
+    "wait_seconds": 45,
+    "poll_seconds": 3,
+    "attempt_start_docker_desktop": true
+  },
+  "service_task_name": "JARVIS Runtime Stack",
+  "service_recovery_task_name": "JARVIS Runtime Recovery",
+  "service_recovery_interval_minutes": 5,
+  "service_recovery_start_grace_seconds": 20,
+  "autonomy_policy": {
+    "timezone": "Asia/Bangkok",
+    "maintenance_window": {
+      "enabled": true,
+      "start_hour_local": 1,
+      "end_hour_local": 5
+    },
+    "min_trigger_interval_minutes": 20,
+    "blocked_backoff_minutes": 15,
+    "failed_backoff_minutes": 30,
+    "interrupted_backoff_minutes": 20,
+    "daily_summary_hour_local": 7,
+    "weekly_audit_day_local": "SUN",
+    "weekly_audit_hour_local": 8
+  },
+  "soak_policy": {
+    "probe_count": 3,
+    "probe_interval_seconds": 1.0,
+    "probe_latency_threshold_seconds": 45.0,
+    "campaign_rounds": 6,
+    "campaign_interval_minutes": 10,
+    "campaign_probe_count": 2,
+    "proveout_required_campaigns": 4,
+    "proveout_required_hours": 4.0,
+    "proveout_freshness_hours": 12,
+    "proveout_max_non_pass_campaigns": 0,
+    "proveout_max_gap_hours": 2.0
+  },
+  "promotion_policy": {
+    "canary_observation_runs": 2
+  },
+  "watchdog_policy": {
+    "research_queue_warn_size": 12,
+    "source_stale_hours": 24
+  },
+  "research_sources": {
+    "enabled_source_ids": [
+      "arxiv",
+      "openai_news",
+      "anthropic_research",
+      "google_developers",
+      "deepmind",
+      "meta_ai",
+      "huggingface_blog",
+      "mcp",
+      "vllm",
+      "ollama",
+      "nvidia"
+    ],
+    "max_items_per_source": 3,
+    "timeout_seconds": 12,
+    "trust_env_proxy": false
+  },
+  "serving_policy": {
+    "enable_prefix_cache": false,
+    "enable_spec_decode": false,
+    "max_parallel_jobs": 1
+  },
+  "context_budgets": {
+    "chat": 4096,
+    "plan": 8192,
+    "research": 16384,
+    "autonomy": 12288,
+    "evaluation": 8192
+  }
 }

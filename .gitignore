@@ -1,0 +1,55 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc.*
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+pytest-cache-files-*/
+
+# Local environments
+.venv/
+venv/
+
+# Local secrets
+.env
+config/credentials.json
+
+# Runtime-generated files
+runtime/logs/*.jsonl
+runtime/logs/*.log
+runtime/logs/*.tmp
+runtime/logs/*.probe
+runtime/logs/*probe*.txt
+!runtime/logs/.gitkeep
+runtime/outputs/*
+!runtime/outputs/.gitkeep
+runtime/state/*.json
+runtime/state/*.jsonl
+runtime/state/*.txt
+runtime/state/*.probe
+runtime/state/chat_sessions/
+runtime/state/gui_broker/
+!runtime/state/.gitkeep
+runtime/tmp/*
+!runtime/tmp/.gitkeep
+runtime/models/*
+runtime/data/external_brain/evaluation/
+runtime/data/external_brain/graph_system/decision_graph/
+runtime/data/external_brain/index/
+runtime/data/external_brain/research_library/
+runtime/data/external_brain/self/
+runtime/data/external_brain/user/
+runtime/data/external_brain/world/
+runtime/data/external_brain/knowledge_expansion/auto_updates/*
+runs/
+
+# Generated lab artifacts
+lab/experiments/exp_*.py
+
+# Scratch copies
+*.new
+probe_tmpfile

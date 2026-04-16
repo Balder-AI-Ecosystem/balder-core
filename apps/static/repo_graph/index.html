@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS Repo Graph</title>
+  <style>
+    :root{
+      --bg:#0b0d12;
+      --panel:rgba(16,20,28,.8);
+      --panel-border:rgba(255,255,255,.08);
+      --panel-strong:rgba(255,255,255,.12);
+      --text:#f4f7fb;
+      --muted:#98a3b5;
+      --line:rgba(255,255,255,.12);
+      --glow:#e8f1ff;
+      --chip:#18202e;
+      --active:#f7fbff;
+      --shadow:0 24px 64px rgba(0,0,0,.34);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;font-family:"Bahnschrift","Segoe UI","Trebuchet MS",sans-serif;background:
+      radial-gradient(circle at top left,rgba(123,150,212,.16),transparent 28%),
+      radial-gradient(circle at bottom right,rgba(255,255,255,.08),transparent 24%),
+      linear-gradient(180deg,#0a0d12,#10141c 56%,#090b10);color:var(--text)}
+    body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+      background-size:34px 34px;mask-image:linear-gradient(180deg,rgba(0,0,0,.35),transparent 82%)}
+    .layout{min-height:100vh;display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:18px;padding:20px;position:relative;z-index:1}
+    .panel{background:var(--panel);border:1px solid var(--panel-border);border-radius:28px;box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+    .sidebar{padding:22px;display:grid;gap:18px;align-content:start}
+    .eyebrow,.status,.flowbtn,.ghost,.controlbtn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+    .eyebrow{padding:8px 12px;font-size:12px;background:rgba(255,255,255,.08);color:#dbe5f8}
+    h1,h2,h3,p{margin:0}
+    h1{font-family:"Rockwell","Georgia",serif;font-size:clamp(2rem,3.6vw,3.5rem);line-height:.94}
+    .lede{color:var(--muted);line-height:1.7}
+    .stack{display:grid;gap:14px}
+    .grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stat{padding:14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}
+    .label{display:block;font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+    .value{display:block;margin-top:8px;font-size:1.34rem;font-weight:700}
+    .section{padding:16px;border-radius:24px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+    .section h2{font-size:1rem;letter-spacing:.06em;text-transform:uppercase}
+    .section p{margin-top:8px;color:var(--muted);line-height:1.65}
+    .flowlist{display:grid;gap:10px;margin-top:14px}
+    .flowbtn,.ghost{width:100%;justify-content:flex-start;padding:12px 14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.05);color:var(--text);cursor:pointer;font:inherit}
+    .flowbtn:hover,.ghost:hover{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.09)}
+    .flowbtn.active{background:linear-gradient(135deg,rgba(248,251,255,.2),rgba(248,251,255,.09));border-color:rgba(248,251,255,.32);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 32px rgba(232,241,255,.18)}
+    .status{padding:6px 10px;font-size:11px;background:var(--chip);color:#eef5ff}
+    .status.active{background:rgba(137,180,255,.16);color:#dce9ff}
+    .status.planned{background:rgba(242,207,131,.16);color:#f4dfb0}
+    .status.support{background:rgba(156,208,181,.15);color:#d9f5e5}
+    .status.deferred{background:rgba(255,255,255,.08);color:#b9c2cf}
+    .flowbtn .meta{margin-left:auto;font-size:.75rem;color:var(--muted);text-transform:none;letter-spacing:0}
+    .detailcard{display:grid;gap:12px}
+    .detailtitle{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+    .detailmeta{display:grid;gap:8px}
+    .kv{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
+    .kv:last-child{border-bottom:0;padding-bottom:0}
+    .kv dt{margin:0;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.12em}
+    .kv dd{margin:0;line-height:1.56;word-break:break-word}
+    .chiprow,.linkrow{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{display:inline-flex;align-items:center;padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.07);color:#edf5ff;font-size:.82rem}
+    .ghost{justify-content:center}
+    .canvas{position:relative;min-height:780px;overflow:hidden}
+    .canvas::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+      radial-gradient(circle at 50% 50%,rgba(248,251,255,.06),transparent 32%),
+      radial-gradient(circle at 18% 18%,rgba(255,255,255,.08),transparent 18%),
+      radial-gradient(circle at 82% 80%,rgba(126,149,194,.12),transparent 18%)}
+    .canvashead{position:absolute;top:18px;left:18px;right:18px;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;z-index:2}
+    .canvashead .panelmini{padding:14px 16px;border-radius:20px;background:rgba(7,10,16,.56);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+    .canvashead h2{font-size:1rem;letter-spacing:.08em;text-transform:uppercase}
+    .canvashead p{margin-top:6px;color:var(--muted);max-width:48ch;line-height:1.6}
+    .canvashead .searchpanel{min-width:min(100%,420px);display:grid;gap:12px}
+    .toolbar{display:grid;gap:12px}
+    .toolbarrow{display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+    .searchbox{display:grid;gap:8px;min-width:min(100%,250px);flex:1}
+    .searchlabel{font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+    .searchinput{width:100%;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--text);font:inherit;outline:none}
+    .searchinput:focus{border-color:rgba(248,251,255,.36);box-shadow:0 0 0 1px rgba(248,251,255,.14),0 0 20px rgba(232,241,255,.14)}
+    .controls{display:flex;gap:8px;align-items:center}
+    .controlbtn{justify-content:center;min-width:44px;padding:11px 14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:var(--text);cursor:pointer;font:inherit}
+    .controlbtn:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.12)}
+    .camera{font-size:.82rem;color:var(--muted);white-space:nowrap}
+    .legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .legend .chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+    .searchresults{display:grid;gap:8px}
+    .searchempty{padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.08);color:var(--muted);line-height:1.5}
+    .searchitem{display:grid;gap:4px;padding:11px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.05);color:var(--text);cursor:pointer;font:inherit;text-align:left}
+    .searchitem:hover{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.1)}
+    .searchitem strong{font-size:.92rem}
+    .searchmeta{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+    svg{display:block;width:100%;height:780px;position:relative;z-index:1}
+    .graph-backdrop{fill:rgba(0,0,0,0.001);pointer-events:all}
+    .edge{stroke:rgba(255,255,255,.14);stroke-linecap:round;transition:opacity .18s ease,stroke .18s ease,stroke-width .18s ease}
+    .edge.edge-flow{stroke-dasharray:3 9}
+    .edge.edge-capability{stroke-dasharray:2 8}
+    .edge.focused{stroke:rgba(255,255,255,.72);stroke-width:1.8}
+    .edge.dimmed{opacity:.08}
+    .edge:not(.dimmed){opacity:.45}
+    .node{cursor:pointer;transition:opacity .18s ease}
+    .node.dimmed{opacity:.18}
+    .node circle{stroke:rgba(255,255,255,.08);stroke-width:1;transition:fill .18s ease,opacity .18s ease,filter .18s ease,stroke .18s ease}
+    .node.flow circle{fill:rgba(250,252,255,.95)}
+    .node.module circle{fill:rgba(212,223,238,.86)}
+    .node.capability circle{fill:rgba(144,157,177,.78)}
+    .node.support circle{fill:rgba(180,214,198,.86)}
+    .node.planned circle{fill:rgba(238,218,169,.88)}
+    .node.deferred circle{fill:rgba(130,139,153,.68)}
+    .node.focused circle,.node.selected circle{fill:var(--active);stroke:rgba(255,255,255,.36);filter:drop-shadow(0 0 18px rgba(248,251,255,.42))}
+    .node.search-hit circle{stroke:rgba(198,223,255,.48);stroke-width:1.5;filter:drop-shadow(0 0 14px rgba(198,223,255,.22))}
+    .node text{fill:rgba(244,247,251,.8);font-size:12px;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(5,8,12,.56);stroke-width:4px;stroke-linejoin:round}
+    .node.capability text{font-size:10px}
+    .node.focused text,.node.selected text{fill:#ffffff}
+    .hint{position:absolute;right:18px;bottom:18px;z-index:2;padding:12px 14px;border-radius:18px;background:rgba(7,10,16,.56);border:1px solid rgba(255,255,255,.08);color:var(--muted);max-width:320px;line-height:1.58;pointer-events:none}
+    .loading,.error{display:grid;place-items:center;height:100%;color:var(--muted);font-size:1rem}
+    .error{color:#ffd8d8}
+    @media (max-width:1040px){
+      .layout{grid-template-columns:1fr}
+      .canvas,svg{min-height:620px;height:620px}
+      .canvashead{position:static;padding:18px 18px 0;display:grid}
+      .hint{position:static;margin:0 18px 18px}
+    }
+    @media (max-width:720px){
+      .layout{padding:14px}
+      .sidebar{padding:18px}
+      .grid{grid-template-columns:1fr 1fr}
+      .kv{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <aside class="panel sidebar">
+      <div class="stack">
+        <span class="eyebrow">Repo Graph View</span>
+        <h1>Visual map of the repo and active flows.</h1>
+        <p class="lede">Chon tung flow de lam sang node lien quan va lam mo cac lane con lai. Page nay tach rieng khoi dashboard cu.</p>
+      </div>
+
+      <section class="grid" id="summary"></section>
+
+      <section class="section">
+        <h2>Flow Focus</h2>
+        <p>Flow nao dang active, planned, support, hay deferred. Bam vao flow de focus graph.</p>
+        <div class="flowlist" id="flow-list"></div>
+        <button id="show-all" class="ghost" type="button">Show all flows</button>
+      </section>
+
+      <section class="section detailcard">
+        <div class="detailtitle">
+          <div>
+            <h2 id="detail-title">Loading</h2>
+            <p id="detail-copy">Dang tai repo graph payload...</p>
+          </div>
+          <span id="detail-status" class="status">...</span>
+        </div>
+        <dl id="detail-meta" class="detailmeta"></dl>
+        <div id="detail-tags" class="chiprow"></div>
+      </section>
+    </aside>
+
+    <section class="panel canvas">
+      <div class="canvashead">
+        <div class="panelmini">
+          <h2>Interactive Graph</h2>
+          <p>Click flow in the left rail or click a flow node in the graph. Related modules and capabilities stay bright, others fade. Wheel de zoom, drag background de pan.</p>
+        </div>
+        <div class="panelmini searchpanel">
+          <div class="toolbar">
+            <div class="toolbarrow">
+              <label class="searchbox">
+                <span class="searchlabel">Search node</span>
+                <input id="search-input" class="searchinput" type="search" placeholder="Tim flow, module, capability..." autocomplete="off">
+              </label>
+              <div class="controls">
+                <button id="zoom-out" class="controlbtn" type="button" aria-label="Zoom out">-</button>
+                <button id="zoom-reset" class="controlbtn" type="button" aria-label="Reset zoom">100%</button>
+                <button id="zoom-in" class="controlbtn" type="button" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <div class="toolbarrow">
+              <div class="legend">
+                <span class="chip">flow</span>
+                <span class="chip">module</span>
+                <span class="chip">capability</span>
+                <span class="chip">drag nodes</span>
+              </div>
+              <div id="camera-status" class="camera">zoom 100%</div>
+            </div>
+          </div>
+          <div id="search-results" class="searchresults"></div>
+        </div>
+      </div>
+      <svg id="graph" viewBox="0 0 1200 780" aria-label="Repo graph view"></svg>
+      <div class="hint">Hover de xem node detail. Drag node de canh lai layout. Wheel de zoom. Drag background de pan. Focus state dung class <code>focused</code> va <code>dimmed</code>.</div>
+      <div id="overlay" class="loading">Loading repo graph...</div>
+    </section>
+  </main>
+
+  <script>
+    const ui = {
+      summary: document.getElementById("summary"),
+      flowList: document.getElementById("flow-list"),
+      detailTitle: document.getElementById("detail-title"),
+      detailCopy: document.getElementById("detail-copy"),
+      detailStatus: document.getElementById("detail-status"),
+      detailMeta: document.getElementById("detail-meta"),
+      detailTags: document.getElementById("detail-tags"),
+      showAll: document.getElementById("show-all"),
+      searchInput: document.getElementById("search-input"),
+      searchResults: document.getElementById("search-results"),
+      zoomIn: document.getElementById("zoom-in"),
+      zoomOut: document.getElementById("zoom-out"),
+      zoomReset: document.getElementById("zoom-reset"),
+      cameraStatus: document.getElementById("camera-status"),
+      graph: document.getElementById("graph"),
+      overlay: document.getElementById("overlay"),
+    };
+
+    const state = {
+      payload: null,
+      focusFlowId: null,
+      selectedNodeId: null,
+      dragged: null,
+      nodes: [],
+      links: [],
+      rafId: 0,
+      alpha: 1,
+      pointerId: null,
+      searchHitIds: new Set(),
+      viewport: null,
+      camera: { scale: 1, x: 0, y: 0, minScale: 0.55, maxScale: 2.8 },
+      panning: false,
+      panPointerId: null,
+      panOrigin: null,
+      panStart: null,
+    };
+
+    function esc(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function statusClass(value) {
+      return "status " + String(value || "support").toLowerCase();
+    }
+
+    function setStatusChip(el, text, status) {
+      el.className = statusClass(status);
+      el.textContent = text;
+    }
+
+    function renderSummary(summary) {
+      const items = [
+        ["Flows", summary.flow_count],
+        ["Modules", summary.module_count],
+        ["Capabilities", summary.capability_count],
+        ["Edges", summary.edge_count],
+      ];
+      ui.summary.innerHTML = items.map(([label, value]) => `
+        <article class="stat">
+          <span class="label">${esc(label)}</span>
+          <strong class="value">${esc(value)}</strong>
+        </article>`).join("");
+    }
+
+    function renderFlowButtons(flows) {
+      ui.flowList.innerHTML = flows.map((flow) => `
+        <button class="flowbtn${flow.id === state.focusFlowId ? " active" : ""}" data-flow-id="${esc(flow.id)}" type="button">
+          <span class="${statusClass(flow.status)}">${esc(flow.status)}</span>
+          <span>${esc(flow.label)}</span>
+          <span class="meta">${esc(flow.module_ids.length)} modules</span>
+        </button>`).join("");
+      ui.flowList.querySelectorAll("[data-flow-id]").forEach((button) => {
+        button.addEventListener("click", () => focusFlow(button.getAttribute("data-flow-id")));
+      });
+    }
+
+    function renderDetail(entry, kind) {
+      if (!entry) return;
+      const title = kind === "flow" ? entry.label : entry.label;
+      const copy = entry.description || "No detail.";
+      const metaRows = [];
+      const tags = [];
+
+      if (kind === "flow") {
+        metaRows.push(["modules", entry.module_ids.join(" -> ")]);
+        metaRows.push(["status", entry.status]);
+        metaRows.push(["flow_id", entry.id]);
+        tags.push(...entry.module_ids.map((item) => item.replaceAll("_", " ")));
+      } else if (kind === "module") {
+        metaRows.push(["module_id", entry.entity_id]);
+        metaRows.push(["status", entry.status]);
+        metaRows.push(["files", entry.file_count ?? "n/a"]);
+        metaRows.push(["capabilities", entry.capability_count ?? "n/a"]);
+        metaRows.push(["paths", Array.isArray(entry.paths) && entry.paths.length ? entry.paths.join(", ") : "n/a"]);
+        tags.push(...(entry.flow_ids || []).map((item) => "flow:" + item));
+      } else {
+        metaRows.push(["capability", entry.entity_id]);
+        metaRows.push(["module", entry.parent_module_id || "n/a"]);
+        metaRows.push(["status", entry.status]);
+        tags.push(...(entry.flow_ids || []).map((item) => "flow:" + item));
+      }
+
+      ui.detailTitle.textContent = title;
+      ui.detailCopy.textContent = copy;
+      setStatusChip(ui.detailStatus, entry.status || kind, entry.status || "support");
+      ui.detailMeta.innerHTML = metaRows.map(([label, value]) => `
+        <div class="kv">
+          <dt>${esc(label)}</dt>
+          <dd>${esc(value)}</dd>
+        </div>`).join("");
+      ui.detailTags.innerHTML = tags.slice(0, 10).map((value) => `<span class="chip">${esc(value)}</span>`).join("");
+    }
+
+    function findFlow(flowId) {
+      return (state.payload && state.payload.flows || []).find((item) => item.id === flowId) || null;
+    }
+
+    function findNode(nodeId) {
+      return state.nodes.find((item) => item.data.id === nodeId) || null;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function setCameraStatus() {
+      ui.cameraStatus.textContent = `zoom ${Math.round(state.camera.scale * 100)}%`;
+    }
+
+    function applyViewportTransform() {
+      if (!state.viewport) return;
+      state.viewport.setAttribute(
+        "transform",
+        `translate(${state.camera.x.toFixed(2)} ${state.camera.y.toFixed(2)}) scale(${state.camera.scale.toFixed(4)})`
+      );
+      setCameraStatus();
+    }
+
+    function screenToWorld(point) {
+      return {
+        x: (point.x - state.camera.x) / state.camera.scale,
+        y: (point.y - state.camera.y) / state.camera.scale,
+      };
+    }
+
+    function centerCameraOnNode(node, scaleOverride) {
+      if (!node) return;
+      const width = 1200;
+      const height = 780;
+      const nextScale = clamp(scaleOverride || state.camera.scale, state.camera.minScale, state.camera.maxScale);
+      state.camera.scale = nextScale;
+      state.camera.x = width / 2 - node.x * nextScale;
+      state.camera.y = height / 2 - node.y * nextScale;
+      applyViewportTransform();
+    }
+
+    function zoomCamera(factor, point) {
+      const screenPoint = point || { x: 600, y: 390 };
+      const previousScale = state.camera.scale;
+      const nextScale = clamp(previousScale * factor, state.camera.minScale, state.camera.maxScale);
+      if (Math.abs(nextScale - previousScale) < 0.0001) return;
+      const worldX = (screenPoint.x - state.camera.x) / previousScale;
+      const worldY = (screenPoint.y - state.camera.y) / previousScale;
+      state.camera.scale = nextScale;
+      state.camera.x = screenPoint.x - worldX * nextScale;
+      state.camera.y = screenPoint.y - worldY * nextScale;
+      applyViewportTransform();
+    }
+
+    function resetCamera() {
+      state.camera.scale = 1;
+      state.camera.x = 0;
+      state.camera.y = 0;
+      applyViewportTransform();
+    }
+
+    function nodeSearchText(node) {
+      return [
+        node.label,
+        node.entity_id,
+        node.description,
+        node.parent_module_id,
+        ...(node.flow_ids || []),
+        ...(node.module_ids || []),
+      ].filter(Boolean).join(" ").toLowerCase();
+    }
+
+    function searchMatches(query) {
+      const normalized = String(query || "").trim().toLowerCase();
+      if (!normalized || !state.payload) return [];
+      return (state.payload.nodes || [])
+        .filter((node) => nodeSearchText(node).includes(normalized))
+        .sort((a, b) => {
+          const scoreA = a.node_type === "flow" ? 0 : (a.node_type === "module" ? 1 : 2);
+          const scoreB = b.node_type === "flow" ? 0 : (b.node_type === "module" ? 1 : 2);
+          if (scoreA !== scoreB) return scoreA - scoreB;
+          return String(a.label || "").localeCompare(String(b.label || ""));
+        })
+        .slice(0, 8);
+    }
+
+    function selectNodeById(nodeId, recenter = true) {
+      const wrapper = findNode(nodeId);
+      if (!wrapper) return;
+      state.selectedNodeId = nodeId;
+      if (wrapper.data.node_type === "flow") {
+        state.focusFlowId = wrapper.data.entity_id;
+      } else {
+        const flowIds = wrapper.data.flow_ids || [];
+        state.focusFlowId = flowIds.includes(state.focusFlowId) ? state.focusFlowId : (flowIds[0] || null);
+      }
+      renderFlowButtons(state.payload.flows || []);
+      applyFocus();
+      renderDetail(
+        wrapper.data.node_type === "flow" ? findFlow(wrapper.data.entity_id) : wrapper.data,
+        wrapper.data.node_type === "flow" ? "flow" : wrapper.data.node_type
+      );
+      if (recenter) {
+        centerCameraOnNode(wrapper, Math.max(state.camera.scale, wrapper.data.node_type === "capability" ? 1.18 : 1));
+      }
+    }
+
+    function renderSearchResults(query) {
+      const matches = searchMatches(query);
+      state.searchHitIds = new Set(matches.map((item) => item.id));
+      applyFocus();
+      if (!String(query || "").trim()) {
+        ui.searchResults.innerHTML = '<div class="searchempty">Type de tim flow, module, hoac capability. Enter se nhay toi ket qua dau tien.</div>';
+        return;
+      }
+      if (!matches.length) {
+        ui.searchResults.innerHTML = '<div class="searchempty">Khong tim thay node phu hop.</div>';
+        return;
+      }
+      ui.searchResults.innerHTML = matches.map((item) => `
+        <button class="searchitem" type="button" data-node-id="${esc(item.id)}">
+          <span class="searchmeta">${esc(item.node_type)} • ${esc(item.status || "support")}</span>
+          <strong>${esc(item.label)}</strong>
+          <span>${esc(item.description || item.entity_id || "")}</span>
+        </button>`).join("");
+      ui.searchResults.querySelectorAll("[data-node-id]").forEach((button) => {
+        button.addEventListener("click", () => selectNodeById(button.getAttribute("data-node-id")));
+      });
+    }
+
+    function focusFlow(flowId) {
+      state.focusFlowId = flowId || null;
+      renderFlowButtons(state.payload.flows);
+      applyFocus();
+      if (state.focusFlowId) {
+        renderDetail(findFlow(state.focusFlowId), "flow");
+        return;
+      }
+      const fallback = state.payload.flows.find((item) => item.id === state.payload.default_focus_flow_id) || state.payload.flows[0];
+      renderDetail(fallback, "flow");
+    }
+
+    function edgeMatchesFlow(edge, flowId) {
+      if (!flowId) return true;
+      return Array.isArray(edge.data.flow_ids) && edge.data.flow_ids.includes(flowId);
+    }
+
+    function nodeMatchesFlow(node, flowId) {
+      if (!flowId) return true;
+      if (node.data.node_type === "flow") return node.data.entity_id === flowId;
+      return Array.isArray(node.data.flow_ids) && node.data.flow_ids.includes(flowId);
+    }
+
+    function applyFocus() {
+      const flowId = state.focusFlowId;
+      state.links.forEach((edge) => {
+        const matches = edgeMatchesFlow(edge, flowId);
+        edge.el.classList.toggle("focused", matches && !!flowId);
+        edge.el.classList.toggle("dimmed", !matches);
+      });
+      state.nodes.forEach((node) => {
+        const matches = nodeMatchesFlow(node, flowId);
+        node.el.classList.toggle("focused", matches && !!flowId);
+        node.el.classList.toggle("dimmed", !matches);
+        node.el.classList.toggle("selected", state.selectedNodeId === node.data.id);
+        node.el.classList.toggle("search-hit", state.searchHitIds.has(node.data.id));
+      });
+    }
+
+    function initialPosition(node, width, height, counters) {
+      const cx = width / 2;
+      const cy = height / 2;
+      if (node.node_type === "flow") {
+        const index = counters.flow++;
+        const total = counters.flowTotal;
+        const angle = -Math.PI / 2 + (index / Math.max(1, total)) * Math.PI * 2;
+        const radius = Math.min(width, height) * 0.36;
+        return { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius * 0.72 };
+      }
+      if (node.node_type === "module") {
+        const index = counters.module++;
+        const total = counters.moduleTotal;
+        const angle = -Math.PI / 3 + (index / Math.max(1, total)) * Math.PI * 2;
+        const radius = Math.min(width, height) * 0.2;
+        return { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius * 0.66 };
+      }
+      const index = counters.capability++;
+      const total = Math.max(1, counters.capabilityTotal);
+      const angle = (index / total) * Math.PI * 2;
+      const radius = Math.min(width, height) * 0.12 + (index % 4) * 18;
+      return { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius * 0.9 };
+    }
+
+    function buildScene(payload) {
+      const width = 1200;
+      const height = 780;
+      ui.graph.innerHTML = "";
+      ui.graph.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      background.setAttribute("class", "graph-backdrop");
+      background.setAttribute("width", String(width));
+      background.setAttribute("height", String(height));
+
+      const viewport = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const edgeLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const nodeLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      edgeLayer.setAttribute("pointer-events", "none");
+      viewport.append(edgeLayer, nodeLayer);
+      ui.graph.append(background, viewport);
+      state.viewport = viewport;
+      resetCamera();
+
+      const counters = {
+        flow: 0,
+        module: 0,
+        capability: 0,
+        flowTotal: payload.nodes.filter((item) => item.node_type === "flow").length,
+        moduleTotal: payload.nodes.filter((item) => item.node_type === "module").length,
+        capabilityTotal: payload.nodes.filter((item) => item.node_type === "capability").length,
+      };
+
+      state.nodes = payload.nodes.map((node) => {
+        const start = initialPosition(node, width, height, counters);
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        group.classList.add("node", node.node_type, String(node.status || "support").toLowerCase());
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("role", "button");
+        group.setAttribute("aria-label", node.label);
+
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("r", String(node.size || (node.node_type === "flow" ? 44 : 18)));
+        group.appendChild(circle);
+
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("y", String((node.size || 18) + 18));
+        text.textContent = node.label;
+        group.appendChild(text);
+
+        group.addEventListener("mouseenter", () => {
+          const kind = node.node_type === "flow" ? "flow" : node.node_type;
+          renderDetail(node.node_type === "flow" ? findFlow(node.entity_id) : node, kind);
+        });
+        group.addEventListener("click", () => {
+          selectNodeById(node.id, false);
+        });
+        group.addEventListener("pointerdown", (event) => {
+          event.stopPropagation();
+          state.dragged = wrapper;
+          state.pointerId = event.pointerId;
+          group.setPointerCapture(event.pointerId);
+          wrapper.fixed = true;
+          wrapper.fx = wrapper.x;
+          wrapper.fy = wrapper.y;
+          state.alpha = 0.85;
+        });
+
+        nodeLayer.appendChild(group);
+        const wrapper = {
+          data: node,
+          el: group,
+          x: start.x,
+          y: start.y,
+          vx: 0,
+          vy: 0,
+          fx: null,
+          fy: null,
+          fixed: false,
+        };
+        return wrapper;
+      });
+
+      const nodeMap = new Map(state.nodes.map((node) => [node.data.id, node]));
+
+      state.links = payload.edges.map((edge) => {
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.classList.add("edge", "edge-" + edge.edge_type);
+        line.setAttribute("stroke-width", String(edge.edge_type === "sequence" ? 1.6 : 1.1));
+        edgeLayer.appendChild(line);
+        return {
+          data: edge,
+          source: nodeMap.get(edge.source),
+          target: nodeMap.get(edge.target),
+          el: line,
+        };
+      }).filter((edge) => edge.source && edge.target);
+
+      background.addEventListener("pointerdown", (event) => {
+        state.panning = true;
+        state.panPointerId = event.pointerId;
+        state.panOrigin = svgPoint(event, ui.graph);
+        state.panStart = { x: state.camera.x, y: state.camera.y };
+        background.setPointerCapture(event.pointerId);
+      });
+      ui.graph.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        const factor = event.deltaY < 0 ? 1.12 : 0.9;
+        zoomCamera(factor, svgPoint(event, ui.graph));
+      }, { passive: false });
+      ui.graph.addEventListener("pointermove", (event) => {
+        if (state.dragged && state.pointerId === event.pointerId) {
+          const point = screenToWorld(svgPoint(event, ui.graph));
+          state.dragged.x = point.x;
+          state.dragged.y = point.y;
+          state.dragged.fx = point.x;
+          state.dragged.fy = point.y;
+          state.alpha = 0.9;
+          return;
+        }
+        if (state.panning && state.panPointerId === event.pointerId && state.panOrigin && state.panStart) {
+          const point = svgPoint(event, ui.graph);
+          state.camera.x = state.panStart.x + (point.x - state.panOrigin.x);
+          state.camera.y = state.panStart.y + (point.y - state.panOrigin.y);
+          applyViewportTransform();
+        }
+      });
+      ui.graph.addEventListener("pointerup", stopInteractions);
+      ui.graph.addEventListener("pointercancel", stopInteractions);
+
+      state.alpha = 1;
+      applyFocus();
+      runSimulation(width, height);
+    }
+
+    function stopInteractions(event) {
+      if (state.dragged && (!event || state.pointerId === null || event.pointerId === state.pointerId)) {
+        state.dragged.fixed = false;
+        state.dragged.fx = null;
+        state.dragged.fy = null;
+        state.dragged = null;
+        state.pointerId = null;
+      }
+      if (state.panning && (!event || state.panPointerId === null || event.pointerId === state.panPointerId)) {
+        state.panning = false;
+        state.panPointerId = null;
+        state.panOrigin = null;
+        state.panStart = null;
+      }
+    }
+
+    function svgPoint(event, svg) {
+      const rect = svg.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * 1200;
+      const y = ((event.clientY - rect.top) / rect.height) * 780;
+      return { x, y };
+    }
+
+    function runSimulation(width, height) {
+      cancelAnimationFrame(state.rafId);
+      function frame() {
+        simulate(width, height);
+        renderGraph();
+        state.rafId = requestAnimationFrame(frame);
+      }
+      frame();
+    }
+
+    function simulate(width, height) {
+      state.alpha = Math.max(0.035, state.alpha * 0.985);
+      const repulsion = 4200 * state.alpha;
+      const spring = 0.012 * state.alpha;
+      const damping = 0.92;
+      const centerPull = 0.003 * state.alpha;
+      const cx = width / 2;
+      const cy = height / 2;
+
+      for (let i = 0; i < state.nodes.length; i += 1) {
+        const a = state.nodes[i];
+        for (let j = i + 1; j < state.nodes.length; j += 1) {
+          const b = state.nodes[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist2 = dx * dx + dy * dy;
+          if (dist2 < 0.01) {
+            dx = (Math.random() - 0.5) * 0.2;
+            dy = (Math.random() - 0.5) * 0.2;
+            dist2 = dx * dx + dy * dy;
+          }
+          const force = repulsion / dist2;
+          const dist = Math.sqrt(dist2);
+          const fx = (dx / dist) * force;
+          const fy = (dy / dist) * force;
+          a.vx -= fx;
+          a.vy -= fy;
+          b.vx += fx;
+          b.vy += fy;
+        }
+      }
+
+      state.links.forEach((link) => {
+        const dx = link.target.x - link.source.x;
+        const dy = link.target.y - link.source.y;
+        const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+        const desired = link.data.edge_type === "capability" ? 84 : (link.data.edge_type === "flow" ? 174 : 126);
+        const force = (dist - desired) * spring * (link.data.weight || 1);
+        const fx = (dx / dist) * force;
+        const fy = (dy / dist) * force;
+        link.source.vx += fx;
+        link.source.vy += fy;
+        link.target.vx -= fx;
+        link.target.vy -= fy;
+      });
+
+      state.nodes.forEach((node) => {
+        const flowBias = node.data.node_type === "flow" ? 0.06 : (node.data.node_type === "module" ? 0.02 : 0.008);
+        node.vx += (cx - node.x) * centerPull * flowBias;
+        node.vy += (cy - node.y) * centerPull * flowBias;
+        node.vx *= damping;
+        node.vy *= damping;
+        if (node.fixed && node.fx !== null && node.fy !== null) {
+          node.x = node.fx;
+          node.y = node.fy;
+        } else {
+          node.x += node.vx;
+          node.y += node.vy;
+        }
+        node.x = Math.max(48, Math.min(width - 48, node.x));
+        node.y = Math.max(48, Math.min(height - 48, node.y));
+      });
+    }
+
+    function renderGraph() {
+      state.links.forEach((link) => {
+        link.el.setAttribute("x1", link.source.x.toFixed(2));
+        link.el.setAttribute("y1", link.source.y.toFixed(2));
+        link.el.setAttribute("x2", link.target.x.toFixed(2));
+        link.el.setAttribute("y2", link.target.y.toFixed(2));
+      });
+      state.nodes.forEach((node) => {
+        node.el.setAttribute("transform", `translate(${node.x.toFixed(2)} ${node.y.toFixed(2)})`);
+      });
+    }
+
+    function bindControls() {
+      ui.showAll.addEventListener("click", () => focusFlow(null));
+      ui.zoomIn.addEventListener("click", () => zoomCamera(1.14));
+      ui.zoomOut.addEventListener("click", () => zoomCamera(0.88));
+      ui.zoomReset.addEventListener("click", resetCamera);
+      ui.searchInput.addEventListener("input", (event) => renderSearchResults(event.target.value));
+      ui.searchInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        const first = ui.searchResults.querySelector("[data-node-id]");
+        if (!first) return;
+        event.preventDefault();
+        selectNodeById(first.getAttribute("data-node-id"));
+      });
+      renderSearchResults("");
+      setCameraStatus();
+    }
+
+    async function boot() {
+      try {
+        const response = await fetch("/repo-graph/data", { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error("Repo graph endpoint failed with status " + response.status);
+        const payload = await response.json();
+        state.payload = payload;
+        state.focusFlowId = payload.default_focus_flow_id || null;
+        renderSummary(payload.summary || {});
+        renderFlowButtons(payload.flows || []);
+        buildScene(payload);
+        const focusedFlow = findFlow(state.focusFlowId) || (payload.flows || [])[0];
+        renderDetail(focusedFlow, "flow");
+        bindControls();
+        ui.overlay.remove();
+      } catch (error) {
+        ui.overlay.className = "error";
+        ui.overlay.textContent = error.message || String(error);
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

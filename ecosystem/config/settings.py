@@ -9,9 +9,9 @@ from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT_DIR / "config"
-RUNTIME_DIR = ROOT_DIR / "runtime"
 
 load_dotenv(ROOT_DIR / ".env")
+RUNTIME_DIR = Path(os.getenv("AUTOBOT_RUNTIME_DIR", str(ROOT_DIR / "runtime"))).resolve()
 
 
 def _read_json(path: Path, default: dict[str, Any]) -> dict[str, Any]:
@@ -31,10 +31,12 @@ class Settings:
     outputs_dir: Path
     state_dir: Path
     tmp_dir: Path
+    plugins_dir: Path
     ollama_url: str
     intent_model: str
     reasoning_model: str
     fast_model: str
+    coder_model: str
     execution_enabled: bool
     max_context_files: int
     model_num_ctx: int
@@ -43,6 +45,53 @@ class Settings:
     ollama_warmup_timeout: int
     ollama_generation_timeout: int
     model_keep_alive: str
+    lab_max_iterations: int
+    lab_sandbox_mode: str
+    lab_docker_image: str
+    scheduler_idle_minutes: int
+    watchdog_interval_seconds: int
+    autonomy_stuck_minutes: int
+    service_host: str
+    service_port: int
+    service_restart_delay_seconds: int
+    service_unhealthy_grace_cycles: int
+    service_bootstrap_enabled: bool
+    service_bootstrap_wait_seconds: int
+    service_bootstrap_poll_seconds: int
+    service_bootstrap_attempt_start_docker_desktop: bool
+    service_task_name: str
+    service_recovery_task_name: str
+    service_recovery_interval_minutes: int
+    service_recovery_start_grace_seconds: int
+    runtime_timezone: str
+    autonomy_maintenance_window_enabled: bool
+    autonomy_maintenance_start_hour_local: int
+    autonomy_maintenance_end_hour_local: int
+    autonomy_min_trigger_interval_minutes: int
+    autonomy_blocked_backoff_minutes: int
+    autonomy_failed_backoff_minutes: int
+    autonomy_interrupted_backoff_minutes: int
+    autonomy_daily_summary_hour_local: int
+    autonomy_weekly_audit_day_local: str
+    autonomy_weekly_audit_hour_local: int
+    soak_probe_count: int
+    soak_probe_interval_seconds: float
+    soak_probe_latency_threshold_seconds: float
+    soak_campaign_rounds: int
+    soak_campaign_interval_minutes: int
+    soak_campaign_probe_count: int
+    soak_proveout_required_campaigns: int
+    soak_proveout_required_hours: float
+    soak_proveout_freshness_hours: int
+    soak_proveout_max_non_pass_campaigns: int
+    soak_proveout_max_gap_hours: float
+    promotion_canary_observation_runs: int
+    watchdog_research_queue_warn_size: int
+    watchdog_source_stale_hours: int
+    research_source_ids: tuple[str, ...]
+    research_max_items_per_source: int
+    research_timeout_seconds: int
+    research_trust_env_proxy: bool
 
 
 @lru_cache(maxsize=1)
@@ -50,23 +99,121 @@ def get_settings() -> Settings:
     model_cfg = _read_json(
         CONFIG_DIR / "models.json",
         {
-            "intent_model": "gemma4:e2b",
-            "reasoning_model": "gemma4:e4b",
-            "fast_model": "gemma4:e2b",
+            "roles": {
+                "intent_router": "gemma4:e2b",
+                "planner_reasoner": "kimi-k2.5:cloud",
+                "fast_responder": "gemma4:e2b",
+                "coder": "kimi-k2.5:cloud",
+                "critic": "kimi-k2.5:cloud",
+                "judge": "kimi-k2.5:cloud",
+                "research_synthesizer": "kimi-k2.5:cloud",
+                "signal_triager": "gemma4:e2b",
+                "eval_grader": "kimi-k2.5:cloud",
+                "memory_manager": "gemma4:e2b",
+            },
         },
     )
+    role_cfg = model_cfg.get("roles", {}) if isinstance(model_cfg.get("roles"), dict) else {}
     runtime_cfg = _read_json(
         CONFIG_DIR / "runtime.json",
         {
             "execution_enabled": False,
             "max_context_files": 4,
-            "model_num_ctx": 4096,
+            "model_num_ctx": 32768,
             "ollama_connect_timeout": 2.0,
             "ollama_health_timeout": 2.0,
             "ollama_warmup_timeout": 30,
             "ollama_generation_timeout": 180,
             "model_keep_alive": "30m",
+            "lab_max_iterations": 10,
+            "lab_sandbox_mode": "subprocess",
+            "lab_docker_image": "jarvis-lab:latest",
+            "scheduler_idle_minutes": 5,
+            "watchdog_interval_seconds": 60,
+            "autonomy_stuck_minutes": 20,
+            "service_host": "0.0.0.0",
+            "service_port": 8002,
+            "service_restart_delay_seconds": 5,
+            "service_unhealthy_grace_cycles": 3,
+            "service_bootstrap": {
+                "enabled": True,
+                "wait_seconds": 45,
+                "poll_seconds": 3,
+                "attempt_start_docker_desktop": True,
+            },
+            "service_task_name": "JARVIS Runtime Stack",
+            "service_recovery_task_name": "JARVIS Runtime Recovery",
+            "service_recovery_interval_minutes": 5,
+            "service_recovery_start_grace_seconds": 20,
+            "autonomy_policy": {
+                "timezone": "Asia/Bangkok",
+                "maintenance_window": {
+                    "enabled": True,
+                    "start_hour_local": 1,
+                    "end_hour_local": 5,
+                },
+                "min_trigger_interval_minutes": 20,
+                "blocked_backoff_minutes": 15,
+                "failed_backoff_minutes": 30,
+                "interrupted_backoff_minutes": 20,
+                "daily_summary_hour_local": 7,
+                "weekly_audit_day_local": "SUN",
+                "weekly_audit_hour_local": 8,
+            },
+            "soak_policy": {
+                "probe_count": 3,
+                "probe_interval_seconds": 1.0,
+                "probe_latency_threshold_seconds": 45.0,
+                "campaign_rounds": 6,
+                "campaign_interval_minutes": 10,
+                "campaign_probe_count": 2,
+                "proveout_required_campaigns": 4,
+                "proveout_required_hours": 4.0,
+                "proveout_freshness_hours": 12,
+                "proveout_max_non_pass_campaigns": 0,
+                "proveout_max_gap_hours": 2.0,
+            },
+            "promotion_policy": {
+                "canary_observation_runs": 2,
+            },
+            "watchdog_policy": {
+                "research_queue_warn_size": 12,
+                "source_stale_hours": 24,
+            },
+            "research_sources": {
+                "enabled_source_ids": [
+                    "arxiv",
+                    "openai_news",
+                    "anthropic_research",
+                    "google_developers",
+                    "deepmind",
+                    "meta_ai",
+                    "huggingface_blog",
+                    "mcp",
+                    "vllm",
+                    "ollama",
+                    "nvidia",
+                ],
+                "max_items_per_source": 3,
+                "timeout_seconds": 12,
+                "trust_env_proxy": False,
+            },
         },
+    )
+    research_cfg = runtime_cfg.get("research_sources", {}) if isinstance(runtime_cfg.get("research_sources"), dict) else {}
+    promotion_cfg = runtime_cfg.get("promotion_policy", {}) if isinstance(runtime_cfg.get("promotion_policy"), dict) else {}
+    watchdog_cfg = runtime_cfg.get("watchdog_policy", {}) if isinstance(runtime_cfg.get("watchdog_policy"), dict) else {}
+    autonomy_cfg = runtime_cfg.get("autonomy_policy", {}) if isinstance(runtime_cfg.get("autonomy_policy"), dict) else {}
+    soak_cfg = runtime_cfg.get("soak_policy", {}) if isinstance(runtime_cfg.get("soak_policy"), dict) else {}
+    service_bootstrap_cfg = (
+        runtime_cfg.get("service_bootstrap", {})
+        if isinstance(runtime_cfg.get("service_bootstrap"), dict)
+        else {}
+    )
+    maintenance_cfg = (
+        autonomy_cfg.get("maintenance_window", {})
+        if isinstance(autonomy_cfg.get("maintenance_window"), dict)
+        else {}
     )
 
     runtime_dir = RUNTIME_DIR
@@ -76,8 +223,9 @@ def get_settings() -> Settings:
     outputs_dir = runtime_dir / "outputs"
     state_dir = runtime_dir / "state"
     tmp_dir = runtime_dir / "tmp"
+    plugins_dir = runtime_dir / "plugins"
 
-    for path in (knowledge_dir, external_brain_dir, logs_dir, outputs_dir, state_dir, tmp_dir):
+    for path in (knowledge_dir, external_brain_dir, logs_dir, outputs_dir, state_dir, tmp_dir, plugins_dir):
         path.mkdir(parents=True, exist_ok=True)
 
     return Settings(
@@ -89,10 +237,24 @@ def get_settings() -> Settings:
         outputs_dir=outputs_dir,
         state_dir=state_dir,
         tmp_dir=tmp_dir,
+        plugins_dir=plugins_dir,
         ollama_url=os.getenv("AUTOBOT_OLLAMA_URL", "http://localhost:11434/api/generate"),
-        intent_model=os.getenv("AUTOBOT_MODEL_INTENT", model_cfg["intent_model"]),
-        reasoning_model=os.getenv("AUTOBOT_MODEL_REASONING", model_cfg["reasoning_model"]),
-        fast_model=os.getenv("AUTOBOT_MODEL_FAST", model_cfg["fast_model"]),
+        intent_model=os.getenv(
+            "AUTOBOT_MODEL_INTENT",
+            str(role_cfg.get("intent_router") or model_cfg.get("intent_model") or "gemma4:e2b"),
+        ),
+        reasoning_model=os.getenv(
+            "AUTOBOT_MODEL_REASONING",
+            str(role_cfg.get("planner_reasoner") or model_cfg.get("reasoning_model") or "kimi-k2.5:cloud"),
+        ),
+        fast_model=os.getenv(
+            "AUTOBOT_MODEL_FAST",
+            str(role_cfg.get("fast_responder") or model_cfg.get("fast_model") or "gemma4:e2b"),
+        ),
+        coder_model=os.getenv(
+            "AUTOBOT_MODEL_CODER",
+            str(role_cfg.get("coder") or model_cfg.get("coder_model") or "kimi-k2.5:cloud"),
+        ),
         execution_enabled=bool(runtime_cfg["execution_enabled"]),
         max_context_files=int(runtime_cfg["max_context_files"]),
         model_num_ctx=int(os.getenv("AUTOBOT_OLLAMA_NUM_CTX", runtime_cfg["model_num_ctx"])),
@@ -103,4 +265,53 @@ def get_settings() -> Settings:
             os.getenv("AUTOBOT_OLLAMA_GENERATION_TIMEOUT", runtime_cfg["ollama_generation_timeout"])
         ),
         model_keep_alive=str(runtime_cfg["model_keep_alive"]),
+        lab_max_iterations=int(runtime_cfg["lab_max_iterations"]),
+        lab_sandbox_mode=str(runtime_cfg["lab_sandbox_mode"]),
+        lab_docker_image=str(runtime_cfg["lab_docker_image"]),
+        scheduler_idle_minutes=int(runtime_cfg.get("scheduler_idle_minutes", 5)),
+        watchdog_interval_seconds=int(runtime_cfg.get("watchdog_interval_seconds", 60)),
+        autonomy_stuck_minutes=int(runtime_cfg.get("autonomy_stuck_minutes", 20)),
+        service_host=str(runtime_cfg.get("service_host", "0.0.0.0")),
+        service_port=int(runtime_cfg.get("service_port", 8002)),
+        service_restart_delay_seconds=int(runtime_cfg.get("service_restart_delay_seconds", 5)),
+        service_unhealthy_grace_cycles=int(runtime_cfg.get("service_unhealthy_grace_cycles", 3)),
+        service_bootstrap_enabled=bool(service_bootstrap_cfg.get("enabled", True)),
+        service_bootstrap_wait_seconds=int(service_bootstrap_cfg.get("wait_seconds", 45)),
+        service_bootstrap_poll_seconds=int(service_bootstrap_cfg.get("poll_seconds", 3)),
+        service_bootstrap_attempt_start_docker_desktop=bool(
+            service_bootstrap_cfg.get("attempt_start_docker_desktop", True)
+        ),
+        service_task_name=str(runtime_cfg.get("service_task_name", "JARVIS Runtime Stack")),
+        service_recovery_task_name=str(runtime_cfg.get("service_recovery_task_name", "JARVIS Runtime Recovery")),
+        service_recovery_interval_minutes=int(runtime_cfg.get("service_recovery_interval_minutes", 5)),
+        service_recovery_start_grace_seconds=int(runtime_cfg.get("service_recovery_start_grace_seconds", 20)),
+        runtime_timezone=str(autonomy_cfg.get("timezone", os.getenv("AUTOBOT_TIMEZONE", "UTC"))),
+        autonomy_maintenance_window_enabled=bool(maintenance_cfg.get("enabled", True)),
+        autonomy_maintenance_start_hour_local=int(maintenance_cfg.get("start_hour_local", 1)),
+        autonomy_maintenance_end_hour_local=int(maintenance_cfg.get("end_hour_local", 5)),
+        autonomy_min_trigger_interval_minutes=int(autonomy_cfg.get("min_trigger_interval_minutes", 20)),
+        autonomy_blocked_backoff_minutes=int(autonomy_cfg.get("blocked_backoff_minutes", 15)),
+        autonomy_failed_backoff_minutes=int(autonomy_cfg.get("failed_backoff_minutes", 30)),
+        autonomy_interrupted_backoff_minutes=int(autonomy_cfg.get("interrupted_backoff_minutes", 20)),
+        autonomy_daily_summary_hour_local=int(autonomy_cfg.get("daily_summary_hour_local", 7)),
+        autonomy_weekly_audit_day_local=str(autonomy_cfg.get("weekly_audit_day_local", "SUN")),
+        autonomy_weekly_audit_hour_local=int(autonomy_cfg.get("weekly_audit_hour_local", 8)),
+        soak_probe_count=int(soak_cfg.get("probe_count", 3)),
+        soak_probe_interval_seconds=float(soak_cfg.get("probe_interval_seconds", 1.0)),
+        soak_probe_latency_threshold_seconds=float(soak_cfg.get("probe_latency_threshold_seconds", 45.0)),
+        soak_campaign_rounds=int(soak_cfg.get("campaign_rounds", 6)),
+        soak_campaign_interval_minutes=int(soak_cfg.get("campaign_interval_minutes", 10)),
+        soak_campaign_probe_count=int(soak_cfg.get("campaign_probe_count", 2)),
+        soak_proveout_required_campaigns=int(soak_cfg.get("proveout_required_campaigns", 4)),
+        soak_proveout_required_hours=float(soak_cfg.get("proveout_required_hours", 4.0)),
+        soak_proveout_freshness_hours=int(soak_cfg.get("proveout_freshness_hours", 12)),
+        soak_proveout_max_non_pass_campaigns=int(soak_cfg.get("proveout_max_non_pass_campaigns", 0)),
+        soak_proveout_max_gap_hours=float(soak_cfg.get("proveout_max_gap_hours", 2.0)),
+        promotion_canary_observation_runs=int(promotion_cfg.get("canary_observation_runs", 2)),
+        watchdog_research_queue_warn_size=int(watchdog_cfg.get("research_queue_warn_size", 12)),
+        watchdog_source_stale_hours=int(watchdog_cfg.get("source_stale_hours", 24)),
+        research_source_ids=tuple(str(item) for item in research_cfg.get("enabled_source_ids", [])),
+        research_max_items_per_source=int(research_cfg.get("max_items_per_source", 3)),
+        research_timeout_seconds=int(research_cfg.get("timeout_seconds", 12)),
+        research_trust_env_proxy=bool(research_cfg.get("trust_env_proxy", False)),
     )

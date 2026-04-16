@@ -1,0 +1,55 @@
+{
+  "default_profile_id": "balanced_local",
+  "profiles": {
+    "degraded_local": {
+      "serving_mode": "local",
+      "reasoning_tier": "degraded",
+      "max_context_budget": 2,
+      "rerank_budget": 4,
+      "retrieval_depth_budget": 2,
+      "allowed_operations": [
+        "keyword",
+        "lane_routing"
+      ],
+      "fallback_order": [
+        "balanced_local"
+      ]
+    },
+    "balanced_local": {
+      "serving_mode": "local",
+      "reasoning_tier": "balanced",
+      "max_context_budget": 4,
+      "rerank_budget": 8,
+      "retrieval_depth_budget": 4,
+      "allowed_operations": [
+        "keyword",
+        "lane_routing",
+        "provenance_rerank",
+        "freshness_rerank",
+        "graph_awareness"
+      ],
+      "fallback_order": [
+        "degraded_local"
+      ]
+    },
+    "hybrid_deep": {
+      "serving_mode": "hybrid",
+      "reasoning_tier": "deep",
+      "max_context_budget": 6,
+      "rerank_budget": 12,
+      "retrieval_depth_budget": 6,
+      "allowed_operations": [
+        "keyword",
+        "lane_routing",
+        "provenance_rerank",
+        "freshness_rerank",
+        "graph_awareness",
+        "cross_lane_expansion"
+      ],
+      "fallback_order": [
+        "balanced_local",
+        "degraded_local"
+      ]
+    }
+  }
+}
