@@ -33,6 +33,8 @@ runtime/state/*.txt
 runtime/state/*.probe
 runtime/state/chat_sessions/
 runtime/state/gui_broker/
+runtime/state/browser_debug/
+runtime/state/browser_extension/
 !runtime/state/.gitkeep
 runtime/tmp/*
 !runtime/tmp/.gitkeep
@@ -49,6 +51,7 @@ runs/
 
 # Generated lab artifacts
 lab/experiments/exp_*.py
+lab/experiments/*.txt
 
 # Scratch copies
 *.new

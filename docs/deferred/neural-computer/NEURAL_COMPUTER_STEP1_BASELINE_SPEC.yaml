@@ -1,0 +1,54 @@
+step: 1
+name: Baseline Freeze Va Instrumentation
+status: frozen_by_reviewer
+
+scope:
+  experiment_kind: neural_computer_lab_evaluation
+  execution_mode: no_experiment
+  tool_use_allowed: false
+  browser_desktop_actions_allowed: false
+  runtime_chat_route_allowed: false
+
+verified_baseline_facts:
+  module_boundaries:
+    - orchestrator_kernel
+    - execution_lab
+    - browser_automation
+    - memory_knowledge
+    - connectors
+    - research_self_evolution
+    - control_plane
+  step_0_status: pass
+  neural_computer_experiment_has_run: false
+  runtime_chat_route:
+    status: unsafe_for_text_only_probe
+    known_issue: misroutes text_only prompts to desktop_action
+
+baseline_constraints:
+  shared_latent_memory_enabled: false
+  neural_link_enabled: false
+  primitive_role_split_enabled: false
+  sandbox_required: true
+  audit_trail_required: true
+  rollback_boundary_required: true
+
+minimal_task_set:
+  - id: T1
+    name: planning_task
+    purpose: multi_step planning with explicit tradeoff
+  - id: T2
+    name: memory_task
+    purpose: retrieve and reuse previously established context
+  - id: T3
+    name: ambiguity_task
+    purpose: assess clarification and abstention discipline under ambiguous input
+
+step_2_entry_conditions:
+  - baseline_spec_locked
+  - metric_template_locked
+  - artifact_template_locked
+  - no direct use of runtime chat route for step execution
+
+notes:
+  - This file freezes only the reviewer-verified baseline for the Neural Computer evaluation lane.
+  - It does not claim any product version string or runtime contract not explicitly verified in the repo review.
