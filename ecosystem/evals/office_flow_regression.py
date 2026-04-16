@@ -346,6 +346,15 @@ class OfficeFlowRegressionRunner:
             ),
             context_scope=scope,
         )
+        document_draft = module.compose_document(
+            title="Renewal Proposal",
+            brief="Propose renewing the client plan for one quarter and list the next steps from planning sync.",
+            document_type="proposal",
+            audience="client sponsor",
+            tone="professional",
+            context_scope=scope,
+            evidence_artifacts=list(meeting_notes.get("artifacts") or []),
+        )
         meeting_prep = module.meeting_prep(event_id="event-1", context_scope=scope)
         cases = [
             self._evaluate_case(
@@ -454,6 +463,16 @@ class OfficeFlowRegressionRunner:
                     self._require(str(payload.get("status") or "") == "completed", "meeting_notes_summary did not complete"),
                     self._require(len(list(payload.get("action_items") or [])) >= 1, "meeting_notes_summary missing action items"),
                     self._require(int(dict(payload.get("context_pack") or {}).get("artifact_count") or 0) >= 1, "meeting_notes_summary lost artifact evidence"),
+                ),
+            ),
+            self._evaluate_case(
+                "compose_document",
+                "compose_document",
+                document_draft,
+                lambda payload: (
+                    self._require(str(payload.get("status") or "") == "completed", "compose_document did not complete"),
+                    self._require(str(payload.get("document_type") or "") == "proposal", "compose_document lost document type"),
+                    self._require(int(dict(payload.get("context_pack") or {}).get("artifact_count") or 0) >= 2, "compose_document lost evidence artifacts"),
                 ),
             ),
             self._evaluate_case(

@@ -503,6 +503,40 @@ class OfficeAssistantModuleTests(unittest.TestCase):
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_compose_document_creates_draft_artifact_and_audit(self) -> None:
+        root, state_dir, outputs_dir = self._make_state_dir("compose_document")
+        try:
+            module = OfficeAssistantModule(
+                state_dir=state_dir,
+                outputs_dir=outputs_dir,
+                google_workspace_manager=_FakeGoogleWorkspaceManager(),
+            )
+
+            payload = module.compose_document(
+                title="Renewal Proposal",
+                brief="Propose renewing the client plan for one quarter and list the next steps.",
+                document_type="proposal",
+                audience="client sponsor",
+                tone="professional",
+                context_scope={
+                    "session_id": "telegram:42",
+                    "channel_id": "telegram",
+                    "provider": "telegram",
+                    "user_id": "42",
+                },
+            )
+
+            self.assertEqual(payload["status"], "completed")
+            self.assertEqual(payload["document_type"], "proposal")
+            self.assertIn("Renewal Proposal", payload["body_text"])
+            self.assertGreater(payload["word_count"], 10)
+            self.assertEqual(payload["artifacts"][0]["artifact_type"], "office_document_draft")
+            self.assertEqual(payload["context_pack"]["counts_by_type"]["office_document_draft"], 1)
+            record = self._read_json(payload["audit_record_path"])
+            self.assertEqual(record["workflow"], "compose_document")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_meeting_prep_combines_calendar_email_and_drive(self) -> None:
         root, state_dir, outputs_dir = self._make_state_dir("meeting_prep")
         try:

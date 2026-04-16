@@ -211,6 +211,27 @@ def meeting_notes_artifact(item: dict[str, Any], *, scope: dict[str, Any] | None
     )
 
 
+def document_draft_artifact(item: dict[str, Any], *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
+    payload = dict(item or {})
+    title = str(payload.get("title") or "").strip() or "Office document draft"
+    body_text = str(payload.get("body_text") or "").strip()
+    return build_artifact(
+        artifact_id=str(payload.get("id") or f"document_draft:{title}").strip(),
+        artifact_type="office_document_draft",
+        source="office_assistant",
+        title=title,
+        summary=body_text[:240],
+        scope=scope,
+        metadata={
+            "document_type": str(payload.get("document_type") or "").strip() or "document",
+            "audience": str(payload.get("audience") or "").strip(),
+            "tone": str(payload.get("tone") or "").strip() or "professional",
+            "word_count": int(payload.get("word_count") or 0),
+            "source": str(payload.get("source") or "").strip() or "chat",
+        },
+    )
+
+
 def email_draft_artifact(
     *,
     recipient: str,

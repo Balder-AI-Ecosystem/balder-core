@@ -148,6 +148,20 @@ class _FakeOfficeModule:
             "context_pack": {"citations": [{"label": "office_assistant:Renewal Sync", "url": ""}]},
         }
 
+    def compose_document(self, **kwargs):
+        self.calls.append(("compose_document", dict(kwargs)))
+        return {
+            "status": "completed",
+            "title": kwargs.get("title") or "Office document draft",
+            "document_type": kwargs.get("document_type") or "document",
+            "audience": kwargs.get("audience") or "",
+            "tone": kwargs.get("tone") or "professional",
+            "body_text": "Renewal Proposal\n\nPurpose\nDraft proposal for renewal.",
+            "word_count": 7,
+            "artifacts": [{"artifact_id": "document-draft-1", "label": "Renewal Proposal"}],
+            "context_pack": {"citations": [{"label": "office_assistant:Renewal Proposal", "url": ""}]},
+        }
+
 
 def _prior_office_stats_turn() -> list[dict]:
     return [
@@ -493,6 +507,35 @@ class OfficeTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(office.calls[0][0], "meeting_notes_summary")
         self.assertEqual(office.calls[0][1]["title"], "Renewal Sync")
         self.assertIn("Action items:", result["content"])
+        self.assertIsNone(result["pending_action"])
+
+    async def test_document_compose_request_routes_to_composer(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message=(
+                "soan proposal tieu de Renewal Proposal noi dung "
+                "De xuat gia han hop dong them mot quy va neu ro cac buoc tiep theo."
+            ),
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_compose_document")
+        self.assertEqual(office.calls[0][0], "compose_document")
+        self.assertEqual(office.calls[0][1]["title"], "Renewal Proposal")
+        self.assertEqual(office.calls[0][1]["document_type"], "proposal")
+        self.assertIn("Da soan ban nhap", result["content"])
         self.assertIsNone(result["pending_action"])
 
 

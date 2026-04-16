@@ -178,6 +178,16 @@ _MEETING_NOTES_HINTS = (
     "bien ban hop",
     "meeting minutes",
 )
+_DOCUMENT_COMPOSE_HINTS = (
+    "soan van ban",
+    "soan thong bao",
+    "soan proposal",
+    "viet proposal",
+    "tao proposal",
+    "soan tai lieu",
+    "viet tai lieu",
+    "document composer",
+)
 _DRIVE_SUMMARY_HINTS = (
     "phan tich bao cao",
     "tom tat bao cao",
@@ -299,6 +309,8 @@ def _looks_like_email_triage_request(message: str) -> bool:
 
 def _looks_like_email_stats_request(message: str) -> bool:
     normalized = _normalize(message)
+    if any(token in normalized for token in ("phan loai", "triage", "classify", "category")):
+        return False
     if any(phrase in normalized for phrase in _EMAIL_STATS_HINTS):
         return True
     tokens = set(normalized.split())
@@ -335,6 +347,11 @@ def _looks_like_meeting_prep_request(message: str) -> bool:
 def _looks_like_meeting_notes_request(message: str) -> bool:
     normalized = _normalize(message)
     return any(phrase in normalized for phrase in _MEETING_NOTES_HINTS)
+
+
+def _looks_like_document_compose_request(message: str) -> bool:
+    normalized = _normalize(message)
+    return any(phrase in normalized for phrase in _DOCUMENT_COMPOSE_HINTS)
 
 
 def _looks_like_drive_summary_request(message: str) -> bool:
@@ -546,6 +563,50 @@ def _extract_meeting_notes_request(message: str) -> dict[str, Any] | None:
     }
 
 
+def _extract_document_compose_request(message: str) -> dict[str, Any] | None:
+    if not _looks_like_document_compose_request(message):
+        return None
+    raw = str(message or "").strip()
+    title_pattern = re.compile(r"\b(?:tieu de|title|ten)\b(?:\s+(?:la|lÃƒÂ ))?\s*[:\-]?", re.IGNORECASE)
+    body_pattern = re.compile(r"\b(?:noi dung|brief|yeu cau|chu de)\b(?:\s+(?:la|lÃƒÂ ))?\s*[:\-]?", re.IGNORECASE)
+    title = "Office document draft"
+    brief = ""
+    body_match = body_pattern.search(raw)
+    title_match = title_pattern.search(raw)
+    if title_match is not None and body_match is not None and title_match.start() < body_match.start():
+        title = _clean_value(raw[title_match.end() : body_match.start()]) or title
+        brief = _clean_value(raw[body_match.end() :])
+    elif body_match is not None:
+        brief = _clean_value(raw[body_match.end() :])
+    else:
+        normalized = _normalize(raw)
+        brief = raw
+        for phrase in _DOCUMENT_COMPOSE_HINTS:
+            if phrase in normalized:
+                brief = _clean_value(raw[len(phrase) :])
+                break
+    if len(brief) < 12:
+        return None
+    document_type = "document"
+    normalized = _normalize(raw)
+    if "proposal" in normalized:
+        document_type = "proposal"
+    elif "thong bao" in normalized or "announcement" in normalized:
+        document_type = "announcement"
+    elif "memo" in normalized:
+        document_type = "memo"
+    elif "outline" in normalized or "dan y" in normalized:
+        document_type = "outline"
+    return {
+        "title": title,
+        "brief": brief,
+        "document_type": document_type,
+        "audience": "",
+        "tone": "professional",
+        "source": "chat",
+    }
+
+
 def _extract_drive_summary_request(message: str) -> dict[str, Any] | None:
     if not _looks_like_drive_summary_request(message):
         return None
@@ -672,6 +733,20 @@ def _format_meeting_notes_content(payload: dict[str, Any]) -> str:
             lines.append(f"- {str(item).strip()}")
     _append_context_evidence(lines, payload, limit=1)
     return "\n".join(lines)
+
+
+def _format_document_compose_content(payload: dict[str, Any]) -> str:
+    status = str(payload.get("status") or "").strip()
+    if status != "completed":
+        return str(payload.get("detail") or "Khong the soan van ban luc nay.").strip()
+    lines = [
+        f"Da soan ban nhap: {str(payload.get('title') or 'Office document draft').strip()}",
+        f"Loai: {str(payload.get('document_type') or 'document').strip()} | Tone: {str(payload.get('tone') or 'professional').strip()}",
+        "",
+        str(payload.get("body_text") or "").strip(),
+    ]
+    _append_context_evidence(lines, payload, limit=1)
+    return "\n".join(line for line in lines if line is not None)
 
 
 def _format_drive_summary_content(payload: dict[str, Any]) -> str:
@@ -1162,6 +1237,8 @@ def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
         return _format_meeting_prep_content(payload)
     if mode == "meeting_notes_summary":
         return _format_meeting_notes_content(payload)
+    if mode == "compose_document":
+        return _format_document_compose_content(payload)
     if mode == "drive_summary":
         return _format_drive_summary_content(payload)
     if mode == "daily_brief":
@@ -1803,6 +1880,41 @@ async def try_handle_office_turn(
             turn_note=turn_note,
             content=_office_result_content(payload, mode="meeting_notes_summary"),
             action="office_meeting_notes_summary",
+            office_detail=payload,
+            pending_action=None,
+            event_emitter=event_emitter,
+        )
+
+    document_compose_request = _extract_document_compose_request(message)
+    if document_compose_request is not None:
+        with trace_span("office_compose_document", label="Office Compose Document"):
+            emit_event(
+                "progress",
+                {
+                    "step": "OFFICE_COMPOSE_DOCUMENT",
+                    "message": f"Composing document draft for {document_compose_request['title']}.",
+                },
+            )
+            payload = await asyncio.to_thread(
+                office_module.compose_document,
+                title=str(document_compose_request.get("title") or ""),
+                brief=str(document_compose_request.get("brief") or ""),
+                document_type=str(document_compose_request.get("document_type") or "document"),
+                audience=str(document_compose_request.get("audience") or ""),
+                tone=str(document_compose_request.get("tone") or "professional"),
+                source=str(document_compose_request.get("source") or "chat"),
+                context_scope=context_scope,
+                timeout_seconds=20,
+            )
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(payload, mode="compose_document"),
+            action="office_compose_document",
             office_detail=payload,
             pending_action=None,
             event_emitter=event_emitter,

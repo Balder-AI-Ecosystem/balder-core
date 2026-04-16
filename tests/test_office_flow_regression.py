@@ -20,8 +20,8 @@ class OfficeFlowRegressionRunnerTests(unittest.TestCase):
             payload = OfficeFlowRegressionRunner(state_dir=state_dir, outputs_dir=outputs_dir).run()
 
             self.assertEqual(payload["overall_status"], "pass")
-            self.assertEqual(payload["case_count"], 13)
-            self.assertEqual(payload["passed_case_count"], 13)
+            self.assertEqual(payload["case_count"], 14)
+            self.assertEqual(payload["passed_case_count"], 14)
             self.assertTrue(Path(payload["report_path"]).exists())
             self.assertTrue(Path(payload["path"]).exists())
             self.assertTrue(Path(payload["artifact_root"]).exists())
@@ -30,6 +30,7 @@ class OfficeFlowRegressionRunnerTests(unittest.TestCase):
             self.assertIn("create_calendar_event_confirm", case_ids)
             self.assertIn("create_reminder_confirm", case_ids)
             self.assertIn("meeting_notes_summary", case_ids)
+            self.assertIn("compose_document", case_ids)
             self.assertIn("context_evidence_propagation", case_ids)
         finally:
             shutil.rmtree(root, ignore_errors=True)

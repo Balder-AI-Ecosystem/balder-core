@@ -19,6 +19,7 @@ from ecosystem.office.context import (
     build_context_pack,
     calendar_event_draft_artifact,
     calendar_event_artifact,
+    document_draft_artifact,
     drive_file_artifact,
     email_draft_artifact,
     gmail_message_artifact,
@@ -148,6 +149,11 @@ class OfficeAssistantModule:
                     "status": "ready",
                     "connectors": [],
                 },
+                {
+                    "name": "compose_document",
+                    "status": "ready",
+                    "connectors": [],
+                },
             ],
             "counters": {
                 "workflow_count": int(sum(int(value or 0) for value in workflow_counts.values())),
@@ -158,6 +164,7 @@ class OfficeAssistantModule:
                 "create_calendar_event_count": int(workflow_counts.get("create_calendar_event") or 0),
                 "create_reminder_count": int(workflow_counts.get("create_reminder") or 0),
                 "meeting_notes_summary_count": int(workflow_counts.get("meeting_notes_summary") or 0),
+                "compose_document_count": int(workflow_counts.get("compose_document") or 0),
                 "meeting_prep_count": int(workflow_counts.get("meeting_prep") or 0),
                 "daily_brief_count": int(workflow_counts.get("daily_brief") or 0),
                 "send_test_email_count": int(workflow_counts.get("send_test_email") or 0),
@@ -1200,6 +1207,84 @@ class OfficeAssistantModule:
         }
         return self._record_workflow_result("meeting_notes_summary", result)
 
+    def compose_document(
+        self,
+        *,
+        title: str,
+        brief: str,
+        document_type: str = "document",
+        audience: str = "",
+        tone: str = "professional",
+        source: str = "chat",
+        context_scope: dict[str, Any] | None = None,
+        evidence_artifacts: list[dict[str, Any]] | None = None,
+        timeout_seconds: int = 20,
+    ) -> dict[str, Any]:
+        del timeout_seconds
+        resolved_title = str(title or "").strip() or "Office document draft"
+        resolved_brief = str(brief or "").strip()
+        resolved_document_type = str(document_type or "").strip().lower() or "document"
+        if resolved_document_type not in {"document", "announcement", "proposal", "memo", "outline"}:
+            resolved_document_type = "document"
+        resolved_audience = str(audience or "").strip()
+        resolved_tone = str(tone or "").strip().lower() or "professional"
+        resolved_source = str(source or "").strip() or "chat"
+        resolved_scope = normalize_context_scope(context_scope)
+        if not resolved_brief:
+            return self._record_workflow_result(
+                "compose_document",
+                {
+                    "status": "failed",
+                    "detail": "compose_document requires brief text.",
+                    "title": resolved_title,
+                    "document_type": resolved_document_type,
+                    "audience": resolved_audience,
+                    "tone": resolved_tone,
+                },
+            )
+        body_text = self._compose_document_body(
+            title=resolved_title,
+            brief=resolved_brief,
+            document_type=resolved_document_type,
+            audience=resolved_audience,
+            tone=resolved_tone,
+        )
+        word_count = len([part for part in body_text.split() if part.strip()])
+        item = {
+            "id": f"document-draft-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}",
+            "title": resolved_title,
+            "body_text": body_text,
+            "document_type": resolved_document_type,
+            "audience": resolved_audience,
+            "tone": resolved_tone,
+            "word_count": word_count,
+            "source": resolved_source,
+        }
+        artifacts = [dict(item) for item in list(evidence_artifacts or []) if isinstance(item, dict)]
+        artifact = document_draft_artifact(item, scope=resolved_scope)
+        artifacts.append(artifact)
+        result = {
+            "status": "completed",
+            "detail": f"Composed {resolved_document_type} draft {resolved_title}.",
+            "title": resolved_title,
+            "document_type": resolved_document_type,
+            "audience": resolved_audience,
+            "tone": resolved_tone,
+            "body_text": body_text,
+            "word_count": word_count,
+            "source": resolved_source,
+            "artifacts": artifacts,
+            "context_pack": build_context_pack(
+                workflow="compose_document",
+                status="completed",
+                summary=f"Document draft for {resolved_title}.",
+                artifacts=artifacts,
+                scope=resolved_scope,
+                recommendations=["Review tone, facts, and sensitive details before sending or publishing."],
+            ),
+        }
+        return self._record_workflow_result("compose_document", result)
+
     def meeting_prep(
         self,
         *,
@@ -1557,6 +1642,28 @@ class OfficeAssistantModule:
                     observability_events=["office_assistant.meeting_notes_summary"],
                 ),
                 CapabilityDescriptor(
+                    name="office_assistant.compose_document",
+                    risk_class="read_only",
+                    dry_run_supported=True,
+                    confirmation_required=False,
+                    timeout_seconds=30,
+                    failure_categories=["verification_failed"],
+                    input_schema={
+                        "type": "object",
+                        "required": ["brief"],
+                        "properties": {
+                            "title": {"type": "string"},
+                            "brief": {"type": "string"},
+                            "document_type": {"type": "string"},
+                            "audience": {"type": "string"},
+                            "tone": {"type": "string"},
+                        },
+                    },
+                    output_schema={"type": "object", "required": ["status", "title", "body_text"]},
+                    retry_policy="none",
+                    observability_events=["office_assistant.compose_document"],
+                ),
+                CapabilityDescriptor(
                     name="office_assistant.meeting_prep",
                     risk_class="read_only",
                     dry_run_supported=True,
@@ -1643,6 +1750,7 @@ class OfficeAssistantModule:
                 "office_assistant.create_calendar_event",
                 "office_assistant.create_reminder",
                 "office_assistant.meeting_notes_summary",
+                "office_assistant.compose_document",
                 "office_assistant.meeting_prep",
                 "office_assistant.send_test_email",
                 "office_assistant.draft_reply",
@@ -1839,6 +1947,49 @@ class OfficeAssistantModule:
                     return selected
         return selected
 
+    @staticmethod
+    def _compose_document_body(
+        *,
+        title: str,
+        brief: str,
+        document_type: str,
+        audience: str,
+        tone: str,
+    ) -> str:
+        resolved_audience = audience or "the relevant team"
+        lead_by_type = {
+            "announcement": "This announcement provides the key update and next steps.",
+            "proposal": "This proposal outlines the objective, rationale, and recommended next steps.",
+            "memo": "This memo summarizes the context, decision points, and required follow-up.",
+            "outline": "This outline organizes the main points for review and completion.",
+            "document": "This document summarizes the request and turns it into a structured draft.",
+        }
+        sections = [
+            title,
+            "",
+            "Purpose",
+            lead_by_type.get(document_type, lead_by_type["document"]),
+            f"Audience: {resolved_audience}. Tone: {tone}.",
+            "",
+            "Draft",
+            brief,
+            "",
+            "Key Points",
+        ]
+        lines = OfficeAssistantModule._meeting_note_lines(brief)
+        key_points = [line for line in lines if len(line) >= 8][:5] or [brief[:240]]
+        for item in key_points:
+            sections.append(f"- {item}")
+        sections.extend(
+            [
+                "",
+                "Suggested Next Steps",
+                "- Review factual claims, names, dates, and commitments.",
+                "- Confirm whether this should become an email, shared document, or internal post.",
+            ]
+        )
+        return "\n".join(sections).strip()
+
     def _emit_progress(self, step: str, message: str, payload: dict[str, Any]) -> None:
         if self.event_emitter is None:
             return
@@ -1864,6 +2015,7 @@ class OfficeAssistantModule:
             "create_calendar_event": "OFFICE_CREATE_CALENDAR_EVENT",
             "create_reminder": "OFFICE_CREATE_REMINDER",
             "meeting_notes_summary": "OFFICE_MEETING_NOTES_SUMMARY",
+            "compose_document": "OFFICE_COMPOSE_DOCUMENT",
             "meeting_prep": "OFFICE_MEETING_PREP",
             "send_test_email": "OFFICE_SEND_TEST_EMAIL",
             "draft_reply": "OFFICE_DRAFT_REPLY",
