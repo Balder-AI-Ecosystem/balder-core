@@ -23,6 +23,7 @@ from ecosystem.office.context import (
     email_draft_artifact,
     gmail_message_artifact,
     normalize_context_scope,
+    reminder_artifact,
 )
 
 
@@ -45,6 +46,7 @@ class OfficeAssistantModule:
         self.state_dir = state_dir or settings.state_dir
         self.outputs_dir = outputs_dir or settings.outputs_dir
         self.state_path = self.state_dir / "office_assistant_state.json"
+        self.reminders_path = self.state_dir / "office_reminders.json"
         self.records_dir = self.outputs_dir / "office"
         self._connectors_module = connectors_module
         self._google_workspace_manager = google_workspace_manager
@@ -135,6 +137,11 @@ class OfficeAssistantModule:
                     "status": "ready" if calendar_status == "ready" else "blocked",
                     "connectors": ["google_calendar"],
                 },
+                {
+                    "name": "create_reminder",
+                    "status": "ready",
+                    "connectors": [],
+                },
             ],
             "counters": {
                 "workflow_count": int(sum(int(value or 0) for value in workflow_counts.values())),
@@ -143,6 +150,7 @@ class OfficeAssistantModule:
                 "email_stats_today_count": int(workflow_counts.get("email_stats_today") or 0),
                 "calendar_agenda_count": int(workflow_counts.get("calendar_agenda") or 0),
                 "create_calendar_event_count": int(workflow_counts.get("create_calendar_event") or 0),
+                "create_reminder_count": int(workflow_counts.get("create_reminder") or 0),
                 "meeting_prep_count": int(workflow_counts.get("meeting_prep") or 0),
                 "daily_brief_count": int(workflow_counts.get("daily_brief") or 0),
                 "send_test_email_count": int(workflow_counts.get("send_test_email") or 0),
@@ -994,6 +1002,119 @@ class OfficeAssistantModule:
                 },
             )
 
+    def create_reminder(
+        self,
+        *,
+        title: str,
+        due_at: str,
+        priority: str = "normal",
+        source: str = "chat",
+        confirmed: bool = False,
+        context_scope: dict[str, Any] | None = None,
+        evidence_artifacts: list[dict[str, Any]] | None = None,
+        timeout_seconds: int = 20,
+    ) -> dict[str, Any]:
+        del timeout_seconds
+        resolved_title = str(title or "").strip()
+        resolved_due_at = str(due_at or "").strip()
+        resolved_priority = str(priority or "").strip().lower() or "normal"
+        if resolved_priority not in {"low", "normal", "high", "urgent"}:
+            resolved_priority = "normal"
+        resolved_source = str(source or "").strip() or "chat"
+        resolved_scope = normalize_context_scope(context_scope)
+        preview_item = {
+            "id": f"reminder-preview:{resolved_title}:{resolved_due_at}",
+            "title": resolved_title,
+            "due_at": resolved_due_at,
+            "priority": resolved_priority,
+            "source": resolved_source,
+            "status": "pending" if not confirmed else "open",
+        }
+        artifacts = [dict(item) for item in list(evidence_artifacts or []) if isinstance(item, dict)]
+        artifacts.append(reminder_artifact(preview_item, scope=resolved_scope))
+        if not resolved_title or not resolved_due_at:
+            return self._record_workflow_result(
+                "create_reminder",
+                {
+                    "status": "failed",
+                    "detail": "create_reminder requires title and due_at.",
+                    "title": resolved_title,
+                    "due_at": resolved_due_at,
+                    "priority": resolved_priority,
+                },
+            )
+        if not bool(confirmed):
+            return self._record_workflow_result(
+                "create_reminder",
+                {
+                    "status": "needs_confirmation",
+                    "detail": f"Reminder {resolved_title} is ready but not confirmed.",
+                    "title": resolved_title,
+                    "due_at": resolved_due_at,
+                    "priority": resolved_priority,
+                    "source": resolved_source,
+                    "confirmation_required": True,
+                    "confirmed": False,
+                    "artifacts": artifacts,
+                    "context_pack": build_context_pack(
+                        workflow="create_reminder",
+                        status="needs_confirmation",
+                        summary=f"Reminder preview for {resolved_title}.",
+                        artifacts=artifacts,
+                        scope=resolved_scope,
+                        recommendations=["Review the reminder, then confirm before saving it."],
+                    ),
+                },
+            )
+        reminder_id = f"reminder-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}"
+        reminder = {
+            "id": reminder_id,
+            "title": resolved_title,
+            "due_at": resolved_due_at,
+            "priority": resolved_priority,
+            "source": resolved_source,
+            "status": "open",
+            "created_at": _utc_now(),
+            "scope": resolved_scope,
+        }
+        reminders = self._read_reminders()
+        reminders.append(reminder)
+        self._write_reminders(reminders)
+        saved_artifact = reminder_artifact(reminder, scope=resolved_scope)
+        result = {
+            "status": "completed",
+            "detail": f"Created reminder {resolved_title}.",
+            "reminder": reminder,
+            "reminder_id": reminder_id,
+            "title": resolved_title,
+            "due_at": resolved_due_at,
+            "priority": resolved_priority,
+            "source": resolved_source,
+            "confirmed": True,
+            "artifacts": [*artifacts, saved_artifact],
+            "context_pack": build_context_pack(
+                workflow="create_reminder",
+                status="completed",
+                summary=f"Created reminder {resolved_title}.",
+                artifacts=[*artifacts, saved_artifact],
+                scope=resolved_scope,
+            ),
+        }
+        return self._record_workflow_result("create_reminder", result)
+
+    def list_reminders(self, *, status: str = "open", limit: int = 10) -> dict[str, Any]:
+        resolved_status = str(status or "open").strip().lower()
+        reminders = [dict(item) for item in self._read_reminders() if isinstance(item, dict)]
+        if resolved_status and resolved_status != "all":
+            reminders = [item for item in reminders if str(item.get("status") or "open").strip().lower() == resolved_status]
+        reminders.sort(key=lambda item: (str(item.get("due_at") or ""), str(item.get("priority") or ""), str(item.get("title") or "")))
+        return {
+            "status": "completed",
+            "detail": f"Loaded {len(reminders)} office reminder(s).",
+            "items": reminders[: max(1, min(int(limit or 10), 50))],
+            "reminder_count": len(reminders),
+        }
+
     def meeting_prep(
         self,
         *,
@@ -1168,6 +1289,7 @@ class OfficeAssistantModule:
             context_scope=resolved_scope,
             timeout_seconds=timeout_seconds,
         )
+        reminders_payload = self.list_reminders(status="open", limit=5)
         status = self._combine_workflow_statuses(
             str(email_payload.get("status") or ""),
             str(drive_payload.get("status") or ""),
@@ -1180,12 +1302,15 @@ class OfficeAssistantModule:
             recommendations.append("Open recently modified Drive files before drafting replies.")
         if int(calendar_payload.get("event_count") or 0) > 0:
             recommendations.append("Check upcoming calendar events before committing to follow-ups.")
+        if int(reminders_payload.get("reminder_count") or 0) > 0:
+            recommendations.append("Review open reminders and deadlines before scheduling new commitments.")
         if not recommendations:
             recommendations.append("Connect Gmail, Drive, or Calendar to unlock a richer office brief.")
         artifacts = []
         artifacts.extend([dict(item) for item in list(email_payload.get("artifacts") or []) if isinstance(item, dict)])
         artifacts.extend([dict(item) for item in list(drive_payload.get("artifacts") or []) if isinstance(item, dict)])
         artifacts.extend([dict(item) for item in list(calendar_payload.get("artifacts") or []) if isinstance(item, dict)])
+        artifacts.extend([reminder_artifact(dict(item), scope=resolved_scope) for item in list(reminders_payload.get("items") or [])])
         result = {
             "status": status,
             "detail": (
@@ -1198,10 +1323,12 @@ class OfficeAssistantModule:
             "email_triage": email_payload,
             "drive_summary": drive_payload,
             "calendar_agenda": calendar_payload,
+            "reminders": reminders_payload,
             "focus_items": {
                 "emails": list(email_payload.get("highlights") or [])[:3],
                 "drive_files": list(drive_payload.get("highlights") or [])[:3],
                 "calendar_events": list(calendar_payload.get("highlights") or [])[:3],
+                "reminders": list(reminders_payload.get("items") or [])[:3],
             },
             "calendar_status": str(calendar_payload.get("status") or "unknown"),
             "artifacts": artifacts,
@@ -1305,6 +1432,27 @@ class OfficeAssistantModule:
                     observability_events=["office_assistant.create_calendar_event"],
                 ),
                 CapabilityDescriptor(
+                    name="office_assistant.create_reminder",
+                    risk_class="local_write",
+                    dry_run_supported=False,
+                    confirmation_required=True,
+                    timeout_seconds=20,
+                    failure_categories=["verification_failed"],
+                    input_schema={
+                        "type": "object",
+                        "required": ["title", "due_at"],
+                        "properties": {
+                            "title": {"type": "string"},
+                            "due_at": {"type": "string"},
+                            "priority": {"type": "string"},
+                            "confirmed": {"type": "boolean"},
+                        },
+                    },
+                    output_schema={"type": "object", "required": ["status", "detail", "title", "due_at"]},
+                    retry_policy="manual_review",
+                    observability_events=["office_assistant.create_reminder"],
+                ),
+                CapabilityDescriptor(
                     name="office_assistant.meeting_prep",
                     risk_class="read_only",
                     dry_run_supported=True,
@@ -1389,6 +1537,7 @@ class OfficeAssistantModule:
                 "office_assistant.email_stats_today",
                 "office_assistant.calendar_agenda",
                 "office_assistant.create_calendar_event",
+                "office_assistant.create_reminder",
                 "office_assistant.meeting_prep",
                 "office_assistant.send_test_email",
                 "office_assistant.draft_reply",
@@ -1525,6 +1674,26 @@ class OfficeAssistantModule:
         except (OSError, json.JSONDecodeError):
             return {}
 
+    def _read_reminders(self) -> list[dict[str, Any]]:
+        if not self.reminders_path.exists():
+            return []
+        try:
+            payload = json.loads(self.reminders_path.read_text(encoding="utf-8-sig"))
+        except (OSError, json.JSONDecodeError):
+            return []
+        if isinstance(payload, list):
+            return [dict(item) for item in payload if isinstance(item, dict)]
+        if isinstance(payload, dict):
+            return [dict(item) for item in list(payload.get("items") or []) if isinstance(item, dict)]
+        return []
+
+    def _write_reminders(self, reminders: list[dict[str, Any]]) -> None:
+        self.reminders_path.parent.mkdir(parents=True, exist_ok=True)
+        self.reminders_path.write_text(
+            json.dumps([dict(item) for item in reminders], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
     def _emit_progress(self, step: str, message: str, payload: dict[str, Any]) -> None:
         if self.event_emitter is None:
             return
@@ -1548,6 +1717,7 @@ class OfficeAssistantModule:
             "email_stats_today": "OFFICE_EMAIL_STATS",
             "calendar_agenda": "OFFICE_CALENDAR_AGENDA",
             "create_calendar_event": "OFFICE_CREATE_CALENDAR_EVENT",
+            "create_reminder": "OFFICE_CREATE_REMINDER",
             "meeting_prep": "OFFICE_MEETING_PREP",
             "send_test_email": "OFFICE_SEND_TEST_EMAIL",
             "draft_reply": "OFFICE_DRAFT_REPLY",
@@ -1560,6 +1730,8 @@ class OfficeAssistantModule:
     def _workflow_risk_class(workflow: str) -> str:
         if workflow in {"send_email", "send_test_email", "create_calendar_event"}:
             return "external_write"
+        if workflow in {"create_reminder"}:
+            return "local_write"
         return "read_only"
 
     @staticmethod

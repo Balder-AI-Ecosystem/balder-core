@@ -73,6 +73,22 @@ _CANCEL_CALENDAR_PATTERNS = (
     "cancel calendar event",
     "cancel event",
 )
+_CONFIRM_REMINDER_PATTERNS = (
+    "xac nhan nhac",
+    "xac nhan reminder",
+    "tao nhac di",
+    "luu nhac di",
+    "ok nhac",
+    "ok reminder",
+    "save reminder",
+)
+_CANCEL_REMINDER_PATTERNS = (
+    "huy nhac",
+    "huy reminder",
+    "khong nhac nua",
+    "khong luu nhac nua",
+    "cancel reminder",
+)
 _EMAIL_PATTERN = re.compile(r"(?P<email>[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})", re.IGNORECASE)
 _SUBJECT_MARKER_PATTERN = re.compile(r"\b(?:tieu de|tiêu đề|subject)\b(?:\s+(?:la|là))?\s*[:\-]?", re.IGNORECASE)
 _BODY_MARKER_PATTERN = re.compile(
@@ -140,6 +156,14 @@ _CREATE_CALENDAR_HINTS = (
     "create calendar",
     "create event",
     "schedule meeting",
+)
+_REMINDER_HINTS = (
+    "nhac toi",
+    "nhac minh",
+    "remind me",
+    "reminder",
+    "deadline",
+    "han chot",
 )
 _MEETING_PREP_HINTS = (
     "chuan bi hop",
@@ -291,6 +315,11 @@ def _looks_like_create_calendar_request(message: str) -> bool:
     return any(phrase in normalized for phrase in _CREATE_CALENDAR_HINTS)
 
 
+def _looks_like_reminder_request(message: str) -> bool:
+    normalized = _normalize(message)
+    return any(phrase in normalized for phrase in _REMINDER_HINTS)
+
+
 def _looks_like_meeting_prep_request(message: str) -> bool:
     normalized = _normalize(message)
     return any(phrase in normalized for phrase in _MEETING_PREP_HINTS)
@@ -434,6 +463,37 @@ def _extract_create_calendar_request(message: str) -> dict[str, Any] | None:
         "location": location,
         "attendees": attendees,
         "calendar_id": "primary",
+    }
+
+
+def _extract_reminder_request(message: str) -> dict[str, Any] | None:
+    if not _looks_like_reminder_request(message):
+        return None
+    raw = str(message or "").strip()
+    due_match = _DATETIME_PATTERN.search(raw)
+    if due_match is None:
+        return None
+    due_at = due_match.group(0)
+    normalized = _normalize(raw)
+    priority = "normal"
+    if any(token in normalized for token in ("urgent", "gap", "khan", "high priority")):
+        priority = "urgent"
+    elif any(token in normalized for token in ("cao", "high")):
+        priority = "high"
+    elif any(token in normalized for token in ("thap", "low")):
+        priority = "low"
+    title = raw[: due_match.start()].strip(" :-,\n\t")
+    for phrase in ("nhac toi", "nhac minh", "remind me", "reminder", "deadline", "han chot", "luc", "vao luc", "due"):
+        title = re.sub(rf"\b{re.escape(phrase)}\b", " ", title, flags=re.IGNORECASE)
+    title = _clean_value(" ".join(title.split()))
+    if not title:
+        tail = raw[due_match.end() :].strip(" :-,\n\t")
+        title = _clean_value(tail) or "Office reminder"
+    return {
+        "title": title,
+        "due_at": due_at,
+        "priority": priority,
+        "source": "chat",
     }
 
 
@@ -581,6 +641,7 @@ def _format_daily_brief_content(payload: dict[str, Any]) -> str:
         f"- Email can chu y: {len(list(focus.get('emails') or []))}",
         f"- File can xem: {len(list(focus.get('drive_files') or []))}",
         f"- Su kien sap toi: {len(list(focus.get('calendar_events') or []))}",
+        f"- Reminder dang mo: {len(list(focus.get('reminders') or []))}",
     ]
     recommendations = list(payload.get("recommendations") or [])
     if recommendations:
@@ -821,6 +882,28 @@ def _latest_office_pending_calendar_event(turns: list[dict[str, Any]]) -> dict[s
     return None
 
 
+def _latest_office_pending_reminder(turns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not isinstance(turns, list):
+        return None
+    for item in reversed(turns):
+        if item.get("role") != "assistant":
+            continue
+        meta = item.get("meta")
+        if not isinstance(meta, dict) or "pending_action" not in meta:
+            continue
+        pending = meta.get("pending_action")
+        if not isinstance(pending, dict):
+            continue
+        if str(pending.get("control_mode") or "").strip() != "office":
+            continue
+        if str(pending.get("status") or "pending").strip() != "pending":
+            return None
+        if str(pending.get("action") or "").strip() != "create_reminder_confirmation":
+            return None
+        return dict(pending)
+    return None
+
+
 def _extract_send_email_request(message: str) -> dict[str, Any] | None:
     raw = str(message or "").strip()
     normalized = _normalize(raw)
@@ -909,6 +992,16 @@ def _looks_like_cancel_calendar_event(message: str) -> bool:
     return any(normalized.startswith(item) for item in _CANCEL_CALENDAR_PATTERNS)
 
 
+def _looks_like_confirm_reminder(message: str, is_confirmation_only) -> bool:
+    normalized = _normalize(message)
+    return bool(is_confirmation_only(message) or any(normalized.startswith(item) for item in _CONFIRM_REMINDER_PATTERNS))
+
+
+def _looks_like_cancel_reminder(message: str) -> bool:
+    normalized = _normalize(message)
+    return any(normalized.startswith(item) for item in _CANCEL_REMINDER_PATTERNS)
+
+
 def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
     status = str(payload.get("status") or "").strip()
     if mode == "draft_reply" and status == "completed":
@@ -973,6 +1066,26 @@ def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
         return "\n".join(lines)
     if mode == "calendar_event_cancelled":
         return "Da huy yeu cau tao su kien lich dang cho xac nhan."
+    if mode == "reminder_preview" and status == "needs_confirmation":
+        lines = [
+            "Reminder da san sang nhung chua duoc xac nhan.",
+            f"Viec: {payload.get('title') or '(Untitled reminder)'}",
+            f"Han/nhac luc: {payload.get('due_at') or 'unknown'}",
+            f"Uu tien: {payload.get('priority') or 'normal'}",
+        ]
+        _append_context_evidence(lines, payload, limit=1)
+        lines.append("Neu dong y, hay nhan `xac nhan nhac`.")
+        return "\n".join(lines)
+    if mode == "reminder_confirmed" and status == "completed":
+        return "\n".join(
+            [
+                f"Da luu reminder: {payload.get('title') or '(Untitled reminder)'}.",
+                f"Han/nhac luc: {payload.get('due_at') or 'unknown'}",
+                f"Uu tien: {payload.get('priority') or 'normal'}",
+            ]
+        )
+    if mode == "reminder_cancelled":
+        return "Da huy yeu cau tao reminder dang cho xac nhan."
     if mode == "followup_detail":
         return str(payload.get("detail") or "Khong tim thay muc office phu hop.").strip()
     if mode == "email_triage":
@@ -1115,6 +1228,7 @@ async def try_handle_office_turn(
     context_scope = _office_context_scope(session_id)
     pending_send = _latest_office_pending_send(prior_turns)
     pending_calendar_event = _latest_office_pending_calendar_event(prior_turns)
+    pending_reminder = _latest_office_pending_reminder(prior_turns)
 
     if pending_send and _looks_like_cancel_send(message):
         office_detail = {
@@ -1228,6 +1342,62 @@ async def try_handle_office_turn(
             action="office_create_calendar_event_confirmed",
             office_detail=payload,
             pending_action={"control_mode": "office", "action": "create_calendar_event_confirmation", "status": "cleared"},
+            event_emitter=event_emitter,
+        )
+
+    if pending_reminder and _looks_like_cancel_reminder(message):
+        office_detail = {
+            "status": "cancelled",
+            "detail": "Pending office reminder was cancelled.",
+            "pending_action": pending_reminder,
+        }
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(office_detail, mode="reminder_cancelled"),
+            action="office_create_reminder_cancelled",
+            office_detail=office_detail,
+            pending_action={"control_mode": "office", "action": "create_reminder_confirmation", "status": "cleared"},
+            event_emitter=event_emitter,
+        )
+
+    if pending_reminder and _looks_like_confirm_reminder(message, is_confirmation_only):
+        with trace_span("office_create_reminder", label="Office Create Reminder"):
+            emit_event(
+                "progress",
+                {
+                    "step": "OFFICE_CREATE_REMINDER",
+                    "message": f"Creating confirmed reminder {pending_reminder.get('title')}.",
+                },
+            )
+            payload = await asyncio.to_thread(
+                office_module.create_reminder,
+                title=str(pending_reminder.get("title") or ""),
+                due_at=str(pending_reminder.get("due_at") or ""),
+                priority=str(pending_reminder.get("priority") or "normal"),
+                source=str(pending_reminder.get("source") or "chat"),
+                confirmed=True,
+                context_scope=context_scope,
+                evidence_artifacts=[
+                    dict(item) for item in list(pending_reminder.get("evidence_artifacts") or []) if isinstance(item, dict)
+                ],
+                timeout_seconds=20,
+            )
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(payload, mode="reminder_confirmed"),
+            action="office_create_reminder_confirmed",
+            office_detail=payload,
+            pending_action={"control_mode": "office", "action": "create_reminder_confirmation", "status": "cleared"},
             event_emitter=event_emitter,
         )
 
@@ -1365,6 +1535,53 @@ async def try_handle_office_turn(
             turn_note=turn_note,
             content=_office_result_content(payload, mode="calendar_event_preview"),
             action="office_create_calendar_event",
+            office_detail=payload,
+            pending_action=pending_action,
+            event_emitter=event_emitter,
+        )
+
+    reminder_request = _extract_reminder_request(message)
+    if reminder_request is not None:
+        with trace_span("office_create_reminder", label="Office Create Reminder"):
+            emit_event(
+                "progress",
+                {
+                    "step": "OFFICE_CREATE_REMINDER",
+                    "message": f"Preparing reminder preview for {reminder_request['title']}.",
+                },
+            )
+            payload = await asyncio.to_thread(
+                office_module.create_reminder,
+                title=str(reminder_request.get("title") or ""),
+                due_at=str(reminder_request.get("due_at") or ""),
+                priority=str(reminder_request.get("priority") or "normal"),
+                source=str(reminder_request.get("source") or "chat"),
+                confirmed=False,
+                context_scope=context_scope,
+                timeout_seconds=20,
+            )
+        pending_action = None
+        if str(payload.get("status") or "") == "needs_confirmation":
+            pending_action = {
+                "control_mode": "office",
+                "action": "create_reminder_confirmation",
+                "status": "pending",
+                "summary": f"Create reminder {payload.get('title') or 'untitled reminder'}",
+                "title": payload.get("title") or "",
+                "due_at": payload.get("due_at") or "",
+                "priority": payload.get("priority") or "normal",
+                "source": payload.get("source") or "chat",
+                "evidence_artifacts": [dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)],
+            }
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(payload, mode="reminder_preview"),
+            action="office_create_reminder",
             office_detail=payload,
             pending_action=pending_action,
             event_emitter=event_emitter,

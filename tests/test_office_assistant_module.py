@@ -405,6 +405,66 @@ class OfficeAssistantModuleTests(unittest.TestCase):
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_create_reminder_requires_confirmation_before_saving(self) -> None:
+        root, state_dir, outputs_dir = self._make_state_dir("reminder_pending")
+        try:
+            module = OfficeAssistantModule(
+                state_dir=state_dir,
+                outputs_dir=outputs_dir,
+                google_workspace_manager=_FakeGoogleWorkspaceManager(),
+            )
+
+            payload = module.create_reminder(
+                title="Send renewal proposal",
+                due_at="2026-04-18T09:00:00+07:00",
+                priority="high",
+                context_scope={
+                    "session_id": "telegram:42",
+                    "channel_id": "telegram",
+                    "provider": "telegram",
+                    "user_id": "42",
+                },
+                confirmed=False,
+            )
+
+            self.assertEqual(payload["status"], "needs_confirmation")
+            self.assertEqual(payload["title"], "Send renewal proposal")
+            self.assertEqual(payload["priority"], "high")
+            self.assertEqual(payload["artifacts"][0]["artifact_type"], "office_reminder")
+            self.assertEqual(module.list_reminders()["reminder_count"], 0)
+            record = self._read_json(payload["audit_record_path"])
+            self.assertEqual(record["confirmation"]["state"], "pending")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_create_reminder_saves_when_confirmed_and_daily_brief_surfaces_it(self) -> None:
+        root, state_dir, outputs_dir = self._make_state_dir("reminder_confirmed")
+        try:
+            module = OfficeAssistantModule(
+                state_dir=state_dir,
+                outputs_dir=outputs_dir,
+                google_workspace_manager=_FakeGoogleWorkspaceManager(),
+            )
+
+            payload = module.create_reminder(
+                title="Send renewal proposal",
+                due_at="2026-04-18T09:00:00+07:00",
+                priority="high",
+                confirmed=True,
+            )
+            reminders = module.list_reminders()
+            brief = module.daily_brief()
+
+            self.assertEqual(payload["status"], "completed")
+            self.assertEqual(reminders["reminder_count"], 1)
+            self.assertEqual(reminders["items"][0]["title"], "Send renewal proposal")
+            self.assertEqual(len(brief["focus_items"]["reminders"]), 1)
+            self.assertEqual(brief["context_pack"]["counts_by_type"]["office_reminder"], 1)
+            record = self._read_json(payload["audit_record_path"])
+            self.assertEqual(record["confirmation"]["state"], "confirmed")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
     def test_meeting_prep_combines_calendar_email_and_drive(self) -> None:
         root, state_dir, outputs_dir = self._make_state_dir("meeting_prep")
         try:

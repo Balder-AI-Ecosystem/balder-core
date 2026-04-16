@@ -166,6 +166,31 @@ def calendar_event_draft_artifact(
     )
 
 
+def reminder_artifact(item: dict[str, Any], *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
+    payload = dict(item or {})
+    title = str(payload.get("title") or "").strip() or "(Untitled reminder)"
+    due_at = str(payload.get("due_at") or "").strip()
+    priority = str(payload.get("priority") or "").strip() or "normal"
+    summary = f"Reminder due {due_at or 'unscheduled'}"
+    if priority:
+        summary = f"{summary} | priority={priority}"
+    return build_artifact(
+        artifact_id=str(payload.get("id") or f"reminder:{title}:{due_at}").strip(),
+        artifact_type="office_reminder",
+        source="office_assistant",
+        title=title,
+        summary=summary,
+        occurred_at=due_at,
+        scope=scope,
+        metadata={
+            "due_at": due_at,
+            "priority": priority,
+            "status": str(payload.get("status") or "").strip() or "open",
+            "source": str(payload.get("source") or "").strip() or "chat",
+        },
+    )
+
+
 def email_draft_artifact(
     *,
     recipient: str,

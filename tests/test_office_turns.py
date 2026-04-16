@@ -111,6 +111,30 @@ class _FakeOfficeModule:
             "context_pack": {"citations": []},
         }
 
+    def create_reminder(self, **kwargs):
+        self.calls.append(("create_reminder", dict(kwargs)))
+        if kwargs.get("confirmed"):
+            return {
+                "status": "completed",
+                "reminder_id": "reminder-1",
+                "title": kwargs.get("title") or "",
+                "due_at": kwargs.get("due_at") or "",
+                "priority": kwargs.get("priority") or "normal",
+                "source": kwargs.get("source") or "chat",
+                "artifacts": [{"artifact_id": "reminder-1", "label": "Reminder"}],
+                "context_pack": {"citations": []},
+            }
+        return {
+            "status": "needs_confirmation",
+            "title": kwargs.get("title") or "",
+            "due_at": kwargs.get("due_at") or "",
+            "priority": kwargs.get("priority") or "normal",
+            "source": kwargs.get("source") or "chat",
+            "confirmation_required": True,
+            "artifacts": [{"artifact_id": "reminder-preview", "label": "Reminder preview"}],
+            "context_pack": {"citations": []},
+        }
+
 
 def _prior_office_stats_turn() -> list[dict]:
     return [
@@ -159,6 +183,27 @@ def _prior_pending_calendar_turn() -> list[dict]:
                     "location": "Google Meet",
                     "attendees": ["client@example.com"],
                     "evidence_artifacts": [{"artifact_id": "calendar_draft:client-review"}],
+                }
+            },
+        }
+    ]
+
+
+def _prior_pending_reminder_turn() -> list[dict]:
+    return [
+        {
+            "role": "assistant",
+            "content": "Reminder da san sang nhung chua duoc xac nhan.",
+            "meta": {
+                "pending_action": {
+                    "control_mode": "office",
+                    "action": "create_reminder_confirmation",
+                    "status": "pending",
+                    "title": "Send renewal proposal",
+                    "due_at": "2026-04-18T09:00:00+07:00",
+                    "priority": "high",
+                    "source": "chat",
+                    "evidence_artifacts": [{"artifact_id": "reminder-preview"}],
                 }
             },
         }
@@ -355,6 +400,58 @@ class OfficeTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(office.calls[0][1]["summary"], "Client Review")
         self.assertEqual(result["pending_action"]["status"], "cleared")
         self.assertIn("Da tao su kien lich", result["content"])
+
+    async def test_create_reminder_request_returns_preview_pending_confirmation(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="nhac toi Send renewal proposal luc 2026-04-18T09:00:00+07:00 uu tien cao",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_create_reminder")
+        self.assertEqual(office.calls[0][0], "create_reminder")
+        self.assertFalse(office.calls[0][1]["confirmed"])
+        self.assertEqual(result["pending_action"]["action"], "create_reminder_confirmation")
+        self.assertEqual(result["pending_action"]["title"], "Send renewal proposal")
+        self.assertIn("xac nhan nhac", result["content"])
+
+    async def test_confirm_create_reminder_uses_pending_action(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="xac nhan nhac",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=_prior_pending_reminder_turn(),
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_create_reminder_confirmed")
+        self.assertEqual(office.calls[0][0], "create_reminder")
+        self.assertTrue(office.calls[0][1]["confirmed"])
+        self.assertEqual(office.calls[0][1]["title"], "Send renewal proposal")
+        self.assertEqual(result["pending_action"]["status"], "cleared")
+        self.assertIn("Da luu reminder", result["content"])
 
 
 if __name__ == "__main__":
