@@ -1,68 +1,68 @@
-# Office, Chat, Desktop Control Status
+﻿# Trạng thái Office, Chat và Desktop Control
 
-Updated: 2026-04-16
+Cập nhật: 2026-04-16
 
-## Summary
+## Tóm tắt
 
-| Area | Current status | Readiness | Notes |
+| Khu vực | Hiện trạng | Mức sẵn sàng | Ghi chú |
 | --- | --- | --- | --- |
-| Office assistant | MVP core plus several phase-2 flows | Good | Email, calendar, Drive/report summary, reminders, meeting notes, document draft composer, audit/evidence, regression pack are in place. |
-| Chat orchestration | Stable for office/chat/desktop routing | Good | Office short-circuit runs before general chat; navigation and desktop control are integrated after office handling. |
-| Desktop control | Safety-first MVP | Good, still bounded | Supports GUI/browser actions with confirmation, refocus/reacquire, evidence, and safety blocks. Not a full human-equivalent browser operator yet. |
+| Office assistant | MVP core đã có thêm một số flow phase 2 | Tốt | Đã có email, lịch, Drive/tóm tắt báo cáo, reminder, meeting notes, soạn nháp tài liệu, audit/evidence và regression pack. |
+| Chat orchestration | Ổn định cho routing office/chat/desktop | Tốt | Office được xử lý trước chat thường; navigation và desktop control được nối sau office. |
+| Desktop control | MVP ưu tiên an toàn | Tốt, nhưng còn giới hạn | Hỗ trợ thao tác GUI/browser có xác nhận, refocus/reacquire, evidence và safety block. Chưa phải trình điều khiển web tương đương người thật 100%. |
 
 ## Office Assistant
 
-### Implemented Capabilities
+### Chức năng đã có
 
-| Capability | Workflow / action | Risk | Confirmation | Status |
+| Chức năng | Workflow / action | Mức rủi ro | Cần xác nhận | Trạng thái |
 | --- | --- | --- | --- | --- |
-| Status / health | `office_assistant.status` | read-only | No | Ready |
-| Email triage / inbox summary | `office_assistant.email_triage` | read-only | No | Ready |
-| Email stats today | `office_assistant.email_stats_today` | read-only | No | Ready |
-| Draft email reply | `office_assistant.draft_reply` | read-only | No | Ready |
-| Send email preview / confirm | `office_assistant.send_email` | external write | Yes | Ready |
-| Send test email | `office_assistant.send_test_email` | external write | Yes | Ready |
-| Drive/report summary | `office_assistant.drive_summary` | read-only | No | Ready |
-| Calendar agenda | `office_assistant.calendar_agenda` | read-only | No | Ready |
-| Create calendar event | `office_assistant.create_calendar_event` | external write | Yes | Ready |
-| Create reminder/deadline | `office_assistant.create_reminder` | local write | Yes | Ready |
-| Meeting prep | `office_assistant.meeting_prep` | read-only | No | Ready |
-| Meeting notes summary | `office_assistant.meeting_notes_summary` | read-only | No | Ready |
-| Document/proposal/announcement draft composer | `office_assistant.compose_document` | read-only | No | Ready |
-| Daily brief | `office_assistant.daily_brief` | read-only | No | Ready |
+| Trạng thái / health | `office_assistant.status` | read-only | Không | Sẵn sàng |
+| Phân loại / tóm tắt inbox | `office_assistant.email_triage` | read-only | Không | Sẵn sàng |
+| Thống kê email trong ngày | `office_assistant.email_stats_today` | read-only | Không | Sẵn sàng |
+| Soạn nháp trả lời email | `office_assistant.draft_reply` | read-only | Không | Sẵn sàng |
+| Preview / xác nhận gửi email | `office_assistant.send_email` | external write | Có | Sẵn sàng |
+| Gửi test email | `office_assistant.send_test_email` | external write | Có | Sẵn sàng |
+| Tóm tắt Drive / báo cáo | `office_assistant.drive_summary` | read-only | Không | Sẵn sàng |
+| Lịch / agenda | `office_assistant.calendar_agenda` | read-only | Không | Sẵn sàng |
+| Tạo sự kiện lịch | `office_assistant.create_calendar_event` | external write | Có | Sẵn sàng |
+| Tạo reminder / deadline | `office_assistant.create_reminder` | local write | Có | Sẵn sàng |
+| Chuẩn bị họp | `office_assistant.meeting_prep` | read-only | Không | Sẵn sàng |
+| Tóm tắt biên bản họp | `office_assistant.meeting_notes_summary` | read-only | Không | Sẵn sàng |
+| Soạn nháp văn bản / proposal / thông báo | `office_assistant.compose_document` | read-only | Không | Sẵn sàng |
+| Daily brief | `office_assistant.daily_brief` | read-only | Không | Sẵn sàng |
 
-### Chat Phrases Currently Routed To Office
+### Cụm chat đang route vào Office
 
-| User intent | Examples / hints | Output |
+| Ý định người dùng | Ví dụ / hint | Kết quả |
 | --- | --- | --- |
-| Check inbox / classify email | `kiem tra email`, `tom tat inbox`, `phan loai email` | Email triage with categories and attention items |
-| Email stats today | `thong ke email`, `bao nhieu email`, `email hom nay` | Count, unread, important, attachment, top sender summary |
-| Draft reply | `soan tra loi mail msg-1`, `draft reply` | Draft reply plus pending send action |
-| Send email | `gui mail den ... tieu de ... noi dung ...` | Preview first, then confirm/cancel |
-| Calendar agenda | `lich hom nay`, `xem lich ngay mai` | Upcoming events |
-| Create calendar event | `tao lich`, `dat lich`, `schedule meeting` | Preview first, then confirm/cancel |
-| Reminder/deadline | `nhac toi`, `reminder`, `deadline`, `han chot` | Preview first, then confirm/cancel |
-| Meeting prep | `chuan bi hop`, `meeting prep` | Meeting context and checklist |
-| Meeting notes | `tom tat bien ban hop`, `meeting minutes` | Summary, decisions, actions, risks |
-| Document compose | `soan van ban`, `soan thong bao`, `soan proposal`, `viet tai lieu` | Structured draft artifact |
-| Drive/report summary | `tom tat bao cao`, `tai lieu`, `drive`, `document`, `file` | Related files, categories, highlights |
-| Follow-up detail | `chi tiet`, `xem ky`, `more detail` | Detail from previous office result |
-| Follow-up reply | `soan tra loi nguoi do`, `reply that` | Draft reply based on previous email result |
+| Kiểm tra inbox / phân loại email | `kiem tra email`, `tom tat inbox`, `phan loai email` | Triage email theo category và mục cần chú ý |
+| Thống kê email hôm nay | `thong ke email`, `bao nhieu email`, `email hom nay` | Số lượng, unread, important, attachment, top sender |
+| Soạn nháp trả lời | `soan tra loi mail msg-1`, `draft reply` | Nháp trả lời và pending action gửi email |
+| Gửi email | `gui mail den ... tieu de ... noi dung ...` | Preview trước, sau đó xác nhận/hủy |
+| Xem agenda lịch | `lich hom nay`, `xem lich ngay mai` | Sự kiện sắp tới |
+| Tạo sự kiện lịch | `tao lich`, `dat lich`, `schedule meeting` | Preview trước, sau đó xác nhận/hủy |
+| Reminder/deadline | `nhac toi`, `reminder`, `deadline`, `han chot` | Preview trước, sau đó xác nhận/hủy |
+| Chuẩn bị họp | `chuan bi hop`, `meeting prep` | Context cuộc họp và checklist |
+| Tóm tắt biên bản họp | `tom tat bien ban hop`, `meeting minutes` | Summary, decisions, action items, risks |
+| Soạn văn bản | `soan van ban`, `soan thong bao`, `soan proposal`, `viet tai lieu` | Artifact bản nháp có cấu trúc |
+| Tóm tắt Drive/báo cáo | `tom tat bao cao`, `tai lieu`, `drive`, `document`, `file` | File liên quan, loại file, highlight |
+| Hỏi chi tiết follow-up | `chi tiet`, `xem ky`, `more detail` | Chi tiết từ kết quả office trước đó |
+| Trả lời follow-up | `soan tra loi nguoi do`, `reply that` | Soạn nháp trả lời dựa trên email trước đó |
 
 ### Observability / Regression
 
-| Coverage | Status |
+| Coverage | Trạng thái |
 | --- | --- |
-| Action audit trail | Present for office workflows |
-| Context/evidence propagation | Present through artifacts and `context_pack` |
-| Send confirmation audit | Present |
-| Calendar event confirmation audit | Present |
-| Reminder confirmation audit | Present |
-| Meeting notes artifact | Present |
-| Document draft artifact | Present |
-| Office regression pack | 14 cases |
+| Action audit trail | Có cho các workflow office |
+| Context/evidence propagation | Có qua artifact và `context_pack` |
+| Audit xác nhận gửi email | Có |
+| Audit xác nhận tạo lịch | Có |
+| Audit xác nhận tạo reminder | Có |
+| Artifact meeting notes | Có |
+| Artifact document draft | Có |
+| Office regression pack | 14 case |
 
-Current office regression cases:
+Các case hiện có trong office regression:
 
 | Case | Workflow |
 | --- | --- |
@@ -81,136 +81,135 @@ Current office regression cases:
 | `meeting_prep` | `meeting_prep` |
 | `context_evidence_propagation` | `send_email` |
 
-### Office Gaps / Next Improvements
+### Phần Office còn thiếu / nên cải thiện
 
-| Priority | Gap | Recommended next step |
+| Ưu tiên | Khoảng trống | Bước tiếp theo đề xuất |
 | --- | --- | --- |
-| P1 | Rewrite/proofread/tone workflow for existing text/document | Add `office_assistant.rewrite_document` with read-only draft artifact and tests. |
-| P1 | Privacy/data classification for office text | Add deterministic sensitive-data classifier before RAG/deeper memory. |
-| P2 | Real Google Docs creation/export | Add write flow only after confirmation and privacy gate. |
-| P2 | Spreadsheet/Excel analysis | Add local CSV/table summarizer before Google Sheets connector write actions. |
-| P2 | Office memory/RAG foundation | Store reusable user/company preferences after privacy boundaries are defined. |
-| P3 | Slack/Trello/Asana project management | Defer until channel-gateway hardening is done. |
-| P3 | Web sourcing/SWOT research inside office flow | Defer or keep separate from office until source attribution policy is stricter. |
+| P1 | Rewrite/proofread/tone cho văn bản có sẵn | Thêm `office_assistant.rewrite_document`, read-only, có draft artifact và test. |
+| P1 | Privacy/data classification cho nội dung office | Thêm bộ phân loại dữ liệu nhạy cảm deterministic trước khi mở RAG/memory sâu. |
+| P2 | Tạo/export Google Docs thật | Chỉ thêm write flow sau khi có confirmation và privacy gate. |
+| P2 | Phân tích spreadsheet/Excel | Làm local CSV/table summarizer trước khi mở Google Sheets write action. |
+| P2 | Office memory/RAG foundation | Lưu preference/cách làm việc sau khi boundary dữ liệu riêng tư rõ ràng. |
+| P3 | Project management Slack/Trello/Asana | Nên chờ channel-gateway hardening. |
+| P3 | Web sourcing/SWOT trong office flow | Nên tách riêng hoặc đợi policy attribution nguồn chặt hơn. |
 
 ## Chat Module / Orchestration
 
-### Implemented Behaviors
+### Hành vi đã có
 
-| Behavior | Status | Notes |
+| Hành vi | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| Office short-circuit routing | Ready | Office requests are handled before generic chat. |
-| Pending action confirmation | Ready | Handles send email, calendar event, reminder, and desktop confirmation flows. |
-| Pending action cancel | Ready | Supports cancel for office and desktop pending actions. |
-| Follow-up on previous office result | Ready | Supports detail requests and draft-reply-from-previous-email. |
-| General chat fallback | Ready | Non-office/non-desktop messages continue through normal chat pipeline. |
-| Self-model / codebase query routing | Ready | Self-query path exists in orchestrator. |
-| Navigation memory route | Ready | Navigation memory is tried before desktop execution. |
-| Desktop action routing | Ready | Desktop plan is created after office/navigation handling. |
-| Grounding contract metadata | Ready | Office/chat finalization stores grounding and confidence metadata. |
+| Office short-circuit routing | Sẵn sàng | Request office được xử lý trước chat thường. |
+| Xác nhận pending action | Sẵn sàng | Hỗ trợ gửi email, tạo lịch, reminder và desktop confirmation. |
+| Hủy pending action | Sẵn sàng | Hỗ trợ hủy pending office và desktop. |
+| Follow-up từ kết quả office trước | Sẵn sàng | Hỗ trợ hỏi chi tiết và soạn trả lời từ email trước. |
+| Fallback chat thường | Sẵn sàng | Message không thuộc office/desktop đi tiếp pipeline chat bình thường. |
+| Self-model / query codebase | Sẵn sàng | Có đường self-query trong orchestrator. |
+| Navigation memory route | Sẵn sàng | Navigation memory được thử trước desktop execution. |
+| Desktop action routing | Sẵn sàng | Desktop plan được tạo sau office/navigation. |
+| Grounding contract metadata | Sẵn sàng | Finalization lưu grounding/confidence metadata. |
 
-### Chat Safety / Routing Notes
+### Safety / Routing của Chat
 
-| Area | Current behavior |
+| Khu vực | Hành vi hiện tại |
 | --- | --- |
-| Confirmation-only messages | Used to confirm pending office/desktop actions, not arbitrary execution. |
-| Benchmark messages | Office turn handler ignores `BENCHMARK_MODE:` messages. |
-| Email stats vs triage | Requests with classification terms route to triage instead of stats. |
-| Desktop pending action identity | Desktop pending confirmation is scoped through pending action metadata and confirmation token. |
-| Memory persistence | User and assistant turns are saved with action metadata. |
+| Message chỉ mang nghĩa xác nhận | Dùng để xác nhận pending office/desktop, không tự biến thành execution tùy tiện. |
+| Benchmark message | Office handler bỏ qua `BENCHMARK_MODE:`. |
+| Email stats vs triage | Request có từ phân loại sẽ route vào triage thay vì stats. |
+| Identity của pending desktop action | Pending desktop confirmation có metadata và confirmation token. |
+| Lưu memory/history | User và assistant turns được lưu kèm action metadata. |
 
-### Chat Gaps / Next Improvements
+### Phần Chat còn thiếu / nên cải thiện
 
-| Priority | Gap | Recommended next step |
+| Ưu tiên | Khoảng trống | Bước tiếp theo đề xuất |
 | --- | --- | --- |
-| P1 | Intent conflict tests for similar office phrases | Add more regression cases for ambiguous `email stats` vs `triage`, `document` vs `drive summary`, `meeting prep` vs `meeting notes`. |
-| P1 | Unified channel delivery schema | Normalize Telegram/Zalo/chat delivery metadata for all outgoing responses. |
-| P2 | More natural Vietnamese parser coverage | Add accent/encoding variants for office compose, reminder, calendar creation. |
-| P2 | Better multi-turn office context | Let document composer use previous meeting notes/report summary as evidence by default. |
-| P3 | Dashboard/live monitoring | Explicitly deferred. |
+| P1 | Test xung đột intent cho các cụm office gần nghĩa | Thêm regression cho `email stats` vs `triage`, `document` vs `drive summary`, `meeting prep` vs `meeting notes`. |
+| P1 | Schema delivery chung cho channel | Chuẩn hóa metadata giao nhận cho Telegram/Zalo/chat. |
+| P2 | Parser tiếng Việt tự nhiên hơn | Thêm biến thể có dấu/encoding cho compose, reminder, calendar creation. |
+| P2 | Multi-turn office context tốt hơn | Cho document composer dùng meeting notes/report summary trước đó làm evidence mặc định. |
+| P3 | Dashboard/live monitoring | Đang hoãn theo định hướng hiện tại. |
 
 ## Desktop Control
 
-### Implemented Capabilities
+### Chức năng đã có
 
-| Capability | Adapter / action | Status | Notes |
+| Chức năng | Adapter / action | Trạng thái | Ghi chú |
 | --- | --- | --- | --- |
-| Open local path preview | `gui.open_path` | Ready | Preview validates path before opening. |
-| Launch process | `gui.launch_process` | Ready | Policy controlled. |
-| List windows | `gui.list_windows` | Ready | Used to locate foreground/browser windows. |
-| Activate/focus window | `gui.activate_window` | Ready | Verifies target match. |
-| Send keys/type text | `gui.send_keys`, `browser_session.type_text` | Ready | Includes refocus recovery. |
-| Click by coordinate | `gui.click_point` | Ready | Requires target match when requested; has refocus recovery. |
-| Capture screen | `gui.capture_screen` | Ready | Used for evidence and visual inspection. |
-| OCR image/screenshot | `gui.ocr_image` | Ready | Uses Windows OCR where available. |
-| Observe browser page | `browser_session.observe_page` | Ready | Uses extension/CDP when available; falls back to GUI screenshot/OCR. |
-| Click visible browser text | `browser_session.click_text` | Ready | Uses extension/CDP/vision fallback and target reacquire. |
-| Fill visible browser field | `browser_session.fill_field` | Ready | Uses semantic label, value, and target reacquire. |
-| Open URL/fetch | `web_browser.open_url`, `web_browser.fetch` | Ready | Used by browser adapter and desktop route. |
+| Preview mở local path | `gui.open_path` | Sẵn sàng | Preview kiểm tra path trước khi mở. |
+| Launch process | `gui.launch_process` | Sẵn sàng | Có policy control. |
+| List windows | `gui.list_windows` | Sẵn sàng | Dùng để định vị foreground/browser window. |
+| Activate/focus window | `gui.activate_window` | Sẵn sàng | Có verify target match. |
+| Send keys/type text | `gui.send_keys`, `browser_session.type_text` | Sẵn sàng | Có refocus recovery. |
+| Click theo tọa độ | `gui.click_point` | Sẵn sàng | Có thể yêu cầu target match; có refocus recovery. |
+| Chụp màn hình | `gui.capture_screen` | Sẵn sàng | Dùng cho evidence và visual inspection. |
+| OCR ảnh/screenshot | `gui.ocr_image` | Sẵn sàng | Dùng Windows OCR nếu có. |
+| Quan sát browser page | `browser_session.observe_page` | Sẵn sàng | Ưu tiên extension/CDP; fallback GUI screenshot/OCR. |
+| Click text nhìn thấy trên browser | `browser_session.click_text` | Sẵn sàng | Dùng extension/CDP/vision fallback và target reacquire. |
+| Fill field nhìn thấy trên browser | `browser_session.fill_field` | Sẵn sàng | Dùng semantic label, value và target reacquire. |
+| Open URL/fetch | `web_browser.open_url`, `web_browser.fetch` | Sẵn sàng | Dùng bởi browser adapter và desktop route. |
 
-### Desktop Safety / Control
+### Safety / Control của Desktop
 
-| Safety mechanism | Status | Notes |
+| Cơ chế an toàn | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| Policy approval gate | Present | Tool actions require approval/confirmation depending on risk. |
-| Dry-run preview | Present | Supported by tool request flow. |
-| Pending desktop confirmation | Present | Stored as `desktop_tool_confirmation`. |
-| Confirmation token | Present | Used when executing confirmed pending tool action. |
-| Refocus recovery | Present | Covered for typing and coordinate click. |
-| Target reacquire | Present | Covered for text click and field fill. |
-| Ambiguous target block | Present | Blocks instead of guessing. |
-| Target not visible block | Present | Retries once then blocks. |
-| Detached desktop session block | Present | Detects no visible window/session attachment. |
-| Evidence capture | Present | Screenshot, OCR, active window, and action evidence are attached. |
-| Audit trail | Present | Tool actions write audit records. |
+| Policy approval gate | Có | Tool action cần approval/confirmation tùy risk. |
+| Dry-run preview | Có | Hỗ trợ trong tool request flow. |
+| Pending desktop confirmation | Có | Lưu dưới dạng `desktop_tool_confirmation`. |
+| Confirmation token | Có | Dùng khi chạy pending action đã xác nhận. |
+| Refocus recovery | Có | Có test cho typing và coordinate click. |
+| Target reacquire | Có | Có test cho text click và field fill. |
+| Block target mơ hồ | Có | Block thay vì đoán. |
+| Block target không thấy | Có | Retry một lần rồi block. |
+| Block desktop session detached | Có | Phát hiện không có visible window/session attachment. |
+| Evidence capture | Có | Gắn screenshot, OCR, active window và action evidence. |
+| Audit trail | Có | Tool action ghi audit record. |
 
 ### Desktop Regression Pack
 
-Current desktop control regression cases:
+Các case hiện có trong desktop control regression:
 
-| Case | Workflow | Expected behavior |
+| Case | Workflow | Kỳ vọng |
 | --- | --- | --- |
-| `open_path_preview` | `gui.open_path` | Returns preview for existing path |
-| `focus_window` | `gui.activate_window` | Activates and verifies target window |
-| `type_refocus` | `gui.send_keys` | Recovers after wrong active window |
-| `click_refocus` | `gui.click_point` | Refocuses then clicks |
-| `click_text_reacquire` | `browser_session.click_text` | Reacquires visible text target |
-| `fill_field_reacquire` | `browser_session.fill_field` | Reacquires input field then types |
-| `ambiguous_target_block` | `browser_session.click_text` | Blocks ambiguous target |
-| `target_not_visible_block` | `browser_session.click_text` | Blocks when target cannot be seen |
-| `desktop_session_detached_block` | `browser_session.observe_page` | Blocks when desktop session is detached |
+| `open_path_preview` | `gui.open_path` | Trả preview cho path tồn tại |
+| `focus_window` | `gui.activate_window` | Activate và verify đúng target window |
+| `type_refocus` | `gui.send_keys` | Tự phục hồi khi active window sai |
+| `click_refocus` | `gui.click_point` | Refocus rồi click |
+| `click_text_reacquire` | `browser_session.click_text` | Reacquire text target nhìn thấy |
+| `fill_field_reacquire` | `browser_session.fill_field` | Reacquire input field rồi type |
+| `ambiguous_target_block` | `browser_session.click_text` | Block target mơ hồ |
+| `target_not_visible_block` | `browser_session.click_text` | Block khi không thấy target |
+| `desktop_session_detached_block` | `browser_session.observe_page` | Block khi desktop session detached |
 
-### Desktop Limitations
+### Giới hạn của Desktop
 
-| Limitation | Impact |
+| Giới hạn | Ảnh hưởng |
 | --- | --- |
-| Not full human-equivalent browsing | It can operate bounded GUI/browser flows, but not reliably complete arbitrary complex websites without more planning, state tracking, and recovery. |
-| Visual grounding depends on available bridge/OCR/vision | If extension/CDP/OCR is unavailable, actions may block safely. |
-| Complex multi-step web workflows are not yet first-class plans | Current support is strongest for single-step observe/click/fill/type/open flows. |
-| No dashboard required yet | Ops visibility exists through audit/eval reports, not a live UI. |
+| Chưa tương đương người thật khi duyệt web | Đã làm được các flow GUI/browser có giới hạn, nhưng chưa đáng tin cho mọi website phức tạp nếu thiếu planning, state tracking và recovery sâu hơn. |
+| Visual grounding phụ thuộc bridge/OCR/vision | Nếu extension/CDP/OCR không khả dụng, action có thể block an toàn. |
+| Multi-step web workflow chưa là first-class plan | Mạnh nhất ở các bước đơn: observe/click/fill/type/open. |
+| Chưa cần dashboard | Ops visibility hiện qua audit/eval report, không phải live UI. |
 
-### Desktop Gaps / Next Improvements
+### Phần Desktop còn thiếu / nên cải thiện
 
-| Priority | Gap | Recommended next step |
+| Ưu tiên | Khoảng trống | Bước tiếp theo đề xuất |
 | --- | --- | --- |
-| P1 | Multi-step browser workflow plan/eval | Add regression for login-like form fill, search result click, and post-action verification. |
-| P1 | Stronger identity mismatch surfacing | Keep `identity_mismatch` visible in audit/ops regression summaries. |
-| P2 | DOM/extension bridge hardening | Prefer deterministic DOM actions when available, fallback to vision/OCR. |
-| P2 | More real-world web fixtures | Add static HTML fixtures for forms, modals, duplicate buttons, and dynamic content. |
-| P3 | Live dashboard | Deferred. |
+| P1 | Plan/eval cho browser workflow nhiều bước | Thêm regression cho form kiểu login, search result click và post-action verification. |
+| P1 | Surfacing `identity_mismatch` rõ hơn | Giữ `identity_mismatch` hiển thị trong audit/ops regression summary. |
+| P2 | Hardening DOM/extension bridge | Ưu tiên DOM action deterministic nếu có, fallback vision/OCR. |
+| P2 | Fixture web thực tế hơn | Thêm static HTML fixtures cho form, modal, duplicate buttons và dynamic content. |
+| P3 | Live dashboard | Tạm hoãn. |
 
-## Recommended Next Order
+## Thứ tự đề xuất tiếp theo
 
-1. Add `rewrite/proofread/tone` office workflow because it directly follows document composer and stays read-only.
-2. Add office privacy/data classification because it should gate future document export, RAG, and memory.
-3. Expand chat regression for ambiguous office phrases to protect routing quality.
-4. Add desktop multi-step browser workflow regression before claiming higher web-human interaction percentage.
-5. Only after those, consider Google Docs write/export or office RAG foundation.
+1. Thêm workflow `rewrite/proofread/tone` cho office vì nối trực tiếp sau document composer và vẫn read-only.
+2. Thêm privacy/data classification cho office vì nó nên gate document export, RAG và memory.
+3. Mở rộng chat regression cho các cụm office dễ nhầm route.
+4. Thêm desktop multi-step browser workflow regression trước khi nâng đánh giá tương tác web như người thật.
+5. Sau các bước trên mới cân nhắc Google Docs write/export hoặc office RAG foundation.
 
-## Recently Verified In This Session
+## Test đã xác minh gần nhất trong phiên này
 
-| Test set | Result |
+| Bộ test | Kết quả |
 | --- | --- |
 | Office module + office turns + office flow regression | `33 passed` |
 | Product readiness + runtime API + office chat bridge + office flow regression | `115 passed, 2 warnings, 10 subtests passed` |
-
