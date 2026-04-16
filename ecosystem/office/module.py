@@ -17,6 +17,7 @@ from ecosystem.observability.audit import write_action_audit_record
 from ecosystem.observability.events import emit_event
 from ecosystem.office.context import (
     build_context_pack,
+    calendar_event_draft_artifact,
     calendar_event_artifact,
     drive_file_artifact,
     email_draft_artifact,
@@ -129,6 +130,11 @@ class OfficeAssistantModule:
                     "status": "ready" if calendar_status == "ready" else "blocked",
                     "connectors": ["google_calendar"],
                 },
+                {
+                    "name": "create_calendar_event",
+                    "status": "ready" if calendar_status == "ready" else "blocked",
+                    "connectors": ["google_calendar"],
+                },
             ],
             "counters": {
                 "workflow_count": int(sum(int(value or 0) for value in workflow_counts.values())),
@@ -136,6 +142,7 @@ class OfficeAssistantModule:
                 "drive_summary_count": int(workflow_counts.get("drive_summary") or 0),
                 "email_stats_today_count": int(workflow_counts.get("email_stats_today") or 0),
                 "calendar_agenda_count": int(workflow_counts.get("calendar_agenda") or 0),
+                "create_calendar_event_count": int(workflow_counts.get("create_calendar_event") or 0),
                 "meeting_prep_count": int(workflow_counts.get("meeting_prep") or 0),
                 "daily_brief_count": int(workflow_counts.get("daily_brief") or 0),
                 "send_test_email_count": int(workflow_counts.get("send_test_email") or 0),
@@ -846,6 +853,147 @@ class OfficeAssistantModule:
                 },
             )
 
+    def create_calendar_event(
+        self,
+        *,
+        summary: str,
+        start: str,
+        end: str,
+        description: str = "",
+        location: str = "",
+        attendees: list[str] | None = None,
+        calendar_id: str = "primary",
+        confirmed: bool = False,
+        context_scope: dict[str, Any] | None = None,
+        evidence_artifacts: list[dict[str, Any]] | None = None,
+        timeout_seconds: int = 20,
+    ) -> dict[str, Any]:
+        connector_state = self._connector_state("google_calendar")
+        resolved_summary = str(summary or "").strip()
+        resolved_start = str(start or "").strip()
+        resolved_end = str(end or "").strip()
+        resolved_description = str(description or "").strip()
+        resolved_location = str(location or "").strip()
+        resolved_calendar_id = str(calendar_id or "").strip() or "primary"
+        resolved_attendees = [str(item).strip() for item in list(attendees or []) if str(item).strip()]
+        resolved_scope = normalize_context_scope(context_scope)
+        artifacts = [dict(item) for item in list(evidence_artifacts or []) if isinstance(item, dict)]
+        artifacts.append(
+            calendar_event_draft_artifact(
+                summary=resolved_summary,
+                start=resolved_start,
+                end=resolved_end,
+                location=resolved_location,
+                attendees=resolved_attendees,
+                scope=resolved_scope,
+            )
+        )
+        if connector_state.status != "ready":
+            return self._blocked_result(
+                workflow="create_calendar_event",
+                connector_state=connector_state,
+                detail=f"Google Calendar connector is not ready: {connector_state.detail}",
+                extra={"calendar_id": resolved_calendar_id, "summary": resolved_summary},
+            )
+        if not resolved_summary or not resolved_start or not resolved_end:
+            return self._record_workflow_result(
+                "create_calendar_event",
+                {
+                    "status": "failed",
+                    "detail": "create_calendar_event requires summary, start, and end.",
+                    "calendar_id": resolved_calendar_id,
+                    "summary": resolved_summary,
+                    "start": resolved_start,
+                    "end": resolved_end,
+                },
+            )
+        if not bool(confirmed):
+            return self._record_workflow_result(
+                "create_calendar_event",
+                {
+                    "status": "needs_confirmation",
+                    "detail": f"Calendar event {resolved_summary} is ready but not confirmed.",
+                    "calendar_id": resolved_calendar_id,
+                    "summary": resolved_summary,
+                    "start": resolved_start,
+                    "end": resolved_end,
+                    "description": resolved_description,
+                    "location": resolved_location,
+                    "attendees": resolved_attendees,
+                    "confirmation_required": True,
+                    "confirmed": False,
+                    "artifacts": artifacts,
+                    "context_pack": build_context_pack(
+                        workflow="create_calendar_event",
+                        status="needs_confirmation",
+                        summary=f"Calendar event preview for {resolved_summary}.",
+                        artifacts=artifacts,
+                        scope=resolved_scope,
+                        recommendations=["Review the event details, then confirm before creating it."],
+                    ),
+                },
+            )
+        self._emit_progress(
+            "OFFICE_CREATE_CALENDAR_EVENT",
+            "Calendar event creation started.",
+            {
+                "calendar_id": resolved_calendar_id,
+                "summary": resolved_summary,
+                "start": resolved_start,
+            },
+        )
+        try:
+            event_payload = self.google_workspace.calendar_create_event(
+                calendar_id=resolved_calendar_id,
+                summary=resolved_summary,
+                start=resolved_start,
+                end=resolved_end,
+                description=resolved_description,
+                location=resolved_location,
+                attendees=resolved_attendees,
+                timeout_seconds=max(5, int(timeout_seconds or 20)),
+            )
+            event = self._normalize_calendar_event(event_payload)
+            event_artifact = calendar_event_artifact(event, scope=resolved_scope)
+            result = {
+                "status": "completed",
+                "detail": f"Created calendar event {event.get('summary') or resolved_summary}.",
+                "calendar_id": resolved_calendar_id,
+                "event_id": str(event.get("id") or "").strip(),
+                "event": event,
+                "summary": str(event.get("summary") or resolved_summary).strip(),
+                "start": str(event.get("start") or resolved_start).strip(),
+                "end": str(event.get("end") or resolved_end).strip(),
+                "location": str(event.get("location") or resolved_location).strip(),
+                "attendees": resolved_attendees,
+                "html_link": str(event.get("html_link") or "").strip(),
+                "confirmed": True,
+                "artifacts": [*artifacts, event_artifact],
+                "context_pack": build_context_pack(
+                    workflow="create_calendar_event",
+                    status="completed",
+                    summary=f"Created calendar event {event.get('summary') or resolved_summary}.",
+                    artifacts=[*artifacts, event_artifact],
+                    scope=resolved_scope,
+                ),
+            }
+            return self._record_workflow_result("create_calendar_event", result)
+        except Exception as exc:
+            return self._record_workflow_result(
+                "create_calendar_event",
+                {
+                    "status": "failed",
+                    "detail": f"Google Calendar create_event failed: {exc}",
+                    "calendar_id": resolved_calendar_id,
+                    "summary": resolved_summary,
+                    "start": resolved_start,
+                    "end": resolved_end,
+                    "description": resolved_description,
+                    "location": resolved_location,
+                    "attendees": resolved_attendees,
+                },
+            )
+
     def meeting_prep(
         self,
         *,
@@ -1136,6 +1284,27 @@ class OfficeAssistantModule:
                     observability_events=["office_assistant.calendar_agenda"],
                 ),
                 CapabilityDescriptor(
+                    name="office_assistant.create_calendar_event",
+                    risk_class="external_write",
+                    dry_run_supported=False,
+                    confirmation_required=True,
+                    timeout_seconds=60,
+                    failure_categories=["tool_unavailable", "external_service", "permission_denied", "timeout"],
+                    input_schema={
+                        "type": "object",
+                        "required": ["summary", "start", "end"],
+                        "properties": {
+                            "summary": {"type": "string"},
+                            "start": {"type": "string"},
+                            "end": {"type": "string"},
+                            "confirmed": {"type": "boolean"},
+                        },
+                    },
+                    output_schema={"type": "object", "required": ["status", "detail", "summary", "start", "end"]},
+                    retry_policy="manual_review",
+                    observability_events=["office_assistant.create_calendar_event"],
+                ),
+                CapabilityDescriptor(
                     name="office_assistant.meeting_prep",
                     risk_class="read_only",
                     dry_run_supported=True,
@@ -1219,6 +1388,7 @@ class OfficeAssistantModule:
                 "office_assistant.drive_summary",
                 "office_assistant.email_stats_today",
                 "office_assistant.calendar_agenda",
+                "office_assistant.create_calendar_event",
                 "office_assistant.meeting_prep",
                 "office_assistant.send_test_email",
                 "office_assistant.draft_reply",
@@ -1377,6 +1547,7 @@ class OfficeAssistantModule:
             "drive_summary": "OFFICE_DRIVE_SUMMARY",
             "email_stats_today": "OFFICE_EMAIL_STATS",
             "calendar_agenda": "OFFICE_CALENDAR_AGENDA",
+            "create_calendar_event": "OFFICE_CREATE_CALENDAR_EVENT",
             "meeting_prep": "OFFICE_MEETING_PREP",
             "send_test_email": "OFFICE_SEND_TEST_EMAIL",
             "draft_reply": "OFFICE_DRAFT_REPLY",
@@ -1387,7 +1558,7 @@ class OfficeAssistantModule:
 
     @staticmethod
     def _workflow_risk_class(workflow: str) -> str:
-        if workflow in {"send_email", "send_test_email"}:
+        if workflow in {"send_email", "send_test_email", "create_calendar_event"}:
             return "external_write"
         return "read_only"
 

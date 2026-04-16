@@ -136,6 +136,36 @@ def calendar_event_artifact(item: dict[str, Any], *, scope: dict[str, Any] | Non
     )
 
 
+def calendar_event_draft_artifact(
+    *,
+    summary: str,
+    start: str,
+    end: str,
+    location: str = "",
+    attendees: list[str] | None = None,
+    scope: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    resolved_summary = str(summary or "").strip() or "(Untitled event)"
+    resolved_start = str(start or "").strip()
+    resolved_end = str(end or "").strip()
+    summary_text = f"Draft calendar event from {resolved_start or 'unknown'} to {resolved_end or 'unknown'}"
+    return build_artifact(
+        artifact_id=f"calendar_draft:{resolved_summary}:{resolved_start}",
+        artifact_type="calendar_event_draft",
+        source="office_assistant",
+        title=resolved_summary,
+        summary=summary_text,
+        occurred_at=resolved_start,
+        scope=scope,
+        metadata={
+            "start": resolved_start,
+            "end": resolved_end,
+            "location": str(location or "").strip(),
+            "attendee_emails": [str(item).strip() for item in list(attendees or []) if str(item).strip()],
+        },
+    )
+
+
 def email_draft_artifact(
     *,
     recipient: str,

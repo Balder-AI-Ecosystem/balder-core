@@ -55,6 +55,24 @@ _CANCEL_SEND_PATTERNS = (
     "cancel send email",
     "cancel email",
 )
+_CONFIRM_CALENDAR_PATTERNS = (
+    "xac nhan tao lich",
+    "xac nhan them lich",
+    "tao lich di",
+    "them lich di",
+    "ok tao lich",
+    "ok them lich",
+    "create calendar event now",
+    "create event now",
+)
+_CANCEL_CALENDAR_PATTERNS = (
+    "huy tao lich",
+    "huy them lich",
+    "khong tao lich nua",
+    "khong them lich nua",
+    "cancel calendar event",
+    "cancel event",
+)
 _EMAIL_PATTERN = re.compile(r"(?P<email>[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})", re.IGNORECASE)
 _SUBJECT_MARKER_PATTERN = re.compile(r"\b(?:tieu de|tiêu đề|subject)\b(?:\s+(?:la|là))?\s*[:\-]?", re.IGNORECASE)
 _BODY_MARKER_PATTERN = re.compile(
@@ -114,6 +132,15 @@ _CALENDAR_AGENDA_HINTS = (
     "calendar ngay mai",
     "lich tuan nay",
 )
+_CREATE_CALENDAR_HINTS = (
+    "tao lich",
+    "them lich",
+    "dat lich",
+    "len lich",
+    "create calendar",
+    "create event",
+    "schedule meeting",
+)
 _MEETING_PREP_HINTS = (
     "chuan bi hop",
     "prep hop",
@@ -155,6 +182,7 @@ _ORDINAL_PATTERN = re.compile(
     r"\b(?:so|thu|muc|cai|item|email|mail|file|event|su kien)?\s*(?P<index>[1-9]\d?)\b",
     re.IGNORECASE,
 )
+_DATETIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+\-]\d{2}:\d{2})?")
 
 
 def _normalize(text: str) -> str:
@@ -258,6 +286,11 @@ def _looks_like_calendar_agenda_request(message: str) -> bool:
     return any(phrase in normalized for phrase in _CALENDAR_AGENDA_HINTS)
 
 
+def _looks_like_create_calendar_request(message: str) -> bool:
+    normalized = _normalize(message)
+    return any(phrase in normalized for phrase in _CREATE_CALENDAR_HINTS)
+
+
 def _looks_like_meeting_prep_request(message: str) -> bool:
     normalized = _normalize(message)
     return any(phrase in normalized for phrase in _MEETING_PREP_HINTS)
@@ -336,6 +369,71 @@ def _extract_calendar_agenda_request(message: str) -> dict[str, Any] | None:
         "calendar_id": "primary",
         "days_ahead": _extract_days_ahead(message, default=1),
         "max_results": _extract_count(message, default=5, maximum=10),
+    }
+
+
+def _extract_between_markers(raw: str, start_pattern: re.Pattern, end_patterns: list[re.Pattern]) -> tuple[str, int] | None:
+    start_match = start_pattern.search(raw)
+    if start_match is None:
+        return None
+    end = len(raw)
+    for pattern in end_patterns:
+        match = pattern.search(raw, start_match.end())
+        if match is not None:
+            end = min(end, match.start())
+    return _clean_value(raw[start_match.end() : end]), end
+
+
+def _extract_create_calendar_request(message: str) -> dict[str, Any] | None:
+    if not _looks_like_create_calendar_request(message):
+        return None
+    raw = str(message or "").strip()
+    title_pattern = re.compile(r"\b(?:tieu de|title|ten|summary)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    start_pattern = re.compile(r"\b(?:bat dau|start|luc|vao luc)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    end_pattern = re.compile(r"\b(?:ket thuc|end)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    location_pattern = re.compile(r"\b(?:dia diem|location|tai)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    body_pattern = re.compile(r"\b(?:noi dung|mo ta|description|agenda)\b(?:\s+(?:la|lÃ ))?\s*[:\-]?", re.IGNORECASE)
+    title = ""
+    title_value = _extract_between_markers(raw, title_pattern, [start_pattern, end_pattern, location_pattern, body_pattern])
+    if title_value is not None:
+        title = title_value[0]
+    datetimes = [match.group(0) for match in _DATETIME_PATTERN.finditer(raw)]
+    start = datetimes[0] if datetimes else ""
+    end = datetimes[1] if len(datetimes) > 1 else ""
+    start_value = _extract_between_markers(raw, start_pattern, [end_pattern, location_pattern, body_pattern])
+    if start_value is not None:
+        start_match = _DATETIME_PATTERN.search(start_value[0])
+        if start_match is not None:
+            start = start_match.group(0)
+    end_value = _extract_between_markers(raw, end_pattern, [location_pattern, body_pattern])
+    if end_value is not None:
+        end_match = _DATETIME_PATTERN.search(end_value[0])
+        if end_match is not None:
+            end = end_match.group(0)
+    location = ""
+    location_value = _extract_between_markers(raw, location_pattern, [body_pattern])
+    if location_value is not None:
+        location = location_value[0]
+    description = ""
+    body_value = _extract_between_markers(raw, body_pattern, [])
+    if body_value is not None:
+        description = body_value[0]
+    attendees = [match.group("email") for match in _EMAIL_PATTERN.finditer(raw)]
+    if not title:
+        normalized = _normalize(raw)
+        for phrase in _CREATE_CALENDAR_HINTS:
+            normalized = normalized.replace(phrase, " ")
+        title = " ".join(part for part in normalized.split() if part not in {"giup", "toi", "cho", "voi"} and "2026" not in part)[:80]
+    if not title or not start or not end:
+        return None
+    return {
+        "summary": title,
+        "start": start,
+        "end": end,
+        "description": description,
+        "location": location,
+        "attendees": attendees,
+        "calendar_id": "primary",
     }
 
 
@@ -701,6 +799,28 @@ def _latest_office_pending_send(turns: list[dict[str, Any]]) -> dict[str, Any] |
     return None
 
 
+def _latest_office_pending_calendar_event(turns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not isinstance(turns, list):
+        return None
+    for item in reversed(turns):
+        if item.get("role") != "assistant":
+            continue
+        meta = item.get("meta")
+        if not isinstance(meta, dict) or "pending_action" not in meta:
+            continue
+        pending = meta.get("pending_action")
+        if not isinstance(pending, dict):
+            continue
+        if str(pending.get("control_mode") or "").strip() != "office":
+            continue
+        if str(pending.get("status") or "pending").strip() != "pending":
+            return None
+        if str(pending.get("action") or "").strip() != "create_calendar_event_confirmation":
+            return None
+        return dict(pending)
+    return None
+
+
 def _extract_send_email_request(message: str) -> dict[str, Any] | None:
     raw = str(message or "").strip()
     normalized = _normalize(raw)
@@ -779,6 +899,16 @@ def _looks_like_cancel_send(message: str) -> bool:
     return any(normalized.startswith(item) for item in _CANCEL_SEND_PATTERNS)
 
 
+def _looks_like_confirm_calendar_event(message: str, is_confirmation_only) -> bool:
+    normalized = _normalize(message)
+    return bool(is_confirmation_only(message) or any(normalized.startswith(item) for item in _CONFIRM_CALENDAR_PATTERNS))
+
+
+def _looks_like_cancel_calendar_event(message: str) -> bool:
+    normalized = _normalize(message)
+    return any(normalized.startswith(item) for item in _CANCEL_CALENDAR_PATTERNS)
+
+
 def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
     status = str(payload.get("status") or "").strip()
     if mode == "draft_reply" and status == "completed":
@@ -814,6 +944,35 @@ def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
         return "\n".join(lines)
     if mode == "send_cancelled":
         return "Da huy yeu cau gui email dang cho xac nhan."
+    if mode == "calendar_event_preview" and status == "needs_confirmation":
+        lines = [
+            "Su kien lich da san sang nhung chua duoc xac nhan.",
+            f"Tieu de: {payload.get('summary') or '(Untitled event)'}",
+            f"Bat dau: {payload.get('start') or 'unknown'}",
+            f"Ket thuc: {payload.get('end') or 'unknown'}",
+        ]
+        if str(payload.get("location") or "").strip():
+            lines.append(f"Dia diem: {payload.get('location')}")
+        attendees = list(payload.get("attendees") or [])
+        if attendees:
+            lines.append(f"Khach moi: {', '.join(str(item) for item in attendees)}")
+        if str(payload.get("description") or "").strip():
+            lines.append(f"Noi dung: {payload.get('description')}")
+        _append_context_evidence(lines, payload, limit=1)
+        lines.append("Neu dong y, hay nhan `xac nhan tao lich`.")
+        return "\n".join(lines)
+    if mode == "calendar_event_confirmed" and status == "completed":
+        lines = [
+            f"Da tao su kien lich: {payload.get('summary') or '(Untitled event)'}.",
+            f"Bat dau: {payload.get('start') or 'unknown'}",
+            f"Ket thuc: {payload.get('end') or 'unknown'}",
+        ]
+        if str(payload.get("html_link") or "").strip():
+            lines.append(f"Link: {payload.get('html_link')}")
+        _append_context_evidence(lines, payload, limit=1)
+        return "\n".join(lines)
+    if mode == "calendar_event_cancelled":
+        return "Da huy yeu cau tao su kien lich dang cho xac nhan."
     if mode == "followup_detail":
         return str(payload.get("detail") or "Khong tim thay muc office phu hop.").strip()
     if mode == "email_triage":
@@ -955,6 +1114,7 @@ async def try_handle_office_turn(
     )
     context_scope = _office_context_scope(session_id)
     pending_send = _latest_office_pending_send(prior_turns)
+    pending_calendar_event = _latest_office_pending_calendar_event(prior_turns)
 
     if pending_send and _looks_like_cancel_send(message):
         office_detail = {
@@ -1009,6 +1169,65 @@ async def try_handle_office_turn(
             action="office_send_email_confirmed",
             office_detail=payload,
             pending_action={"control_mode": "office", "action": "send_email_confirmation", "status": "cleared"},
+            event_emitter=event_emitter,
+        )
+
+    if pending_calendar_event and _looks_like_cancel_calendar_event(message):
+        office_detail = {
+            "status": "cancelled",
+            "detail": "Pending office calendar event creation was cancelled.",
+            "pending_action": pending_calendar_event,
+        }
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(office_detail, mode="calendar_event_cancelled"),
+            action="office_create_calendar_event_cancelled",
+            office_detail=office_detail,
+            pending_action={"control_mode": "office", "action": "create_calendar_event_confirmation", "status": "cleared"},
+            event_emitter=event_emitter,
+        )
+
+    if pending_calendar_event and _looks_like_confirm_calendar_event(message, is_confirmation_only):
+        with trace_span("office_create_calendar_event", label="Office Create Calendar Event"):
+            emit_event(
+                "progress",
+                {
+                    "step": "OFFICE_CREATE_CALENDAR_EVENT",
+                    "message": f"Creating confirmed calendar event {pending_calendar_event.get('summary')}.",
+                },
+            )
+            payload = await asyncio.to_thread(
+                office_module.create_calendar_event,
+                summary=str(pending_calendar_event.get("summary") or ""),
+                start=str(pending_calendar_event.get("start") or ""),
+                end=str(pending_calendar_event.get("end") or ""),
+                description=str(pending_calendar_event.get("description") or ""),
+                location=str(pending_calendar_event.get("location") or ""),
+                attendees=list(pending_calendar_event.get("attendees") or []),
+                calendar_id=str(pending_calendar_event.get("calendar_id") or "primary"),
+                confirmed=True,
+                context_scope=context_scope,
+                evidence_artifacts=[
+                    dict(item) for item in list(pending_calendar_event.get("evidence_artifacts") or []) if isinstance(item, dict)
+                ],
+                timeout_seconds=20,
+            )
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(payload, mode="calendar_event_confirmed"),
+            action="office_create_calendar_event_confirmed",
+            office_detail=payload,
+            pending_action={"control_mode": "office", "action": "create_calendar_event_confirmation", "status": "cleared"},
             event_emitter=event_emitter,
         )
 
@@ -1096,6 +1315,60 @@ async def try_handle_office_turn(
                 pending_action=None,
                 event_emitter=event_emitter,
             )
+
+    create_calendar_request = _extract_create_calendar_request(message)
+    if create_calendar_request is not None:
+        with trace_span("office_create_calendar_event", label="Office Create Calendar Event"):
+            emit_event(
+                "progress",
+                {
+                    "step": "OFFICE_CREATE_CALENDAR_EVENT",
+                    "message": f"Preparing calendar event preview for {create_calendar_request['summary']}.",
+                },
+            )
+            payload = await asyncio.to_thread(
+                office_module.create_calendar_event,
+                summary=str(create_calendar_request.get("summary") or ""),
+                start=str(create_calendar_request.get("start") or ""),
+                end=str(create_calendar_request.get("end") or ""),
+                description=str(create_calendar_request.get("description") or ""),
+                location=str(create_calendar_request.get("location") or ""),
+                attendees=list(create_calendar_request.get("attendees") or []),
+                calendar_id=str(create_calendar_request.get("calendar_id") or "primary"),
+                confirmed=False,
+                context_scope=context_scope,
+                timeout_seconds=20,
+            )
+        pending_action = None
+        if str(payload.get("status") or "") == "needs_confirmation":
+            pending_action = {
+                "control_mode": "office",
+                "action": "create_calendar_event_confirmation",
+                "status": "pending",
+                "summary": f"Create calendar event {payload.get('summary') or 'untitled event'}",
+                "calendar_id": payload.get("calendar_id") or "primary",
+                "event_summary": payload.get("summary") or "",
+                "summary": payload.get("summary") or "",
+                "start": payload.get("start") or "",
+                "end": payload.get("end") or "",
+                "description": payload.get("description") or "",
+                "location": payload.get("location") or "",
+                "attendees": payload.get("attendees") or [],
+                "evidence_artifacts": [dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)],
+            }
+        return _finalize_office_turn(
+            history=history,
+            kb=kb,
+            memory_module=memory_module,
+            message=message,
+            session_id=session_id,
+            turn_note=turn_note,
+            content=_office_result_content(payload, mode="calendar_event_preview"),
+            action="office_create_calendar_event",
+            office_detail=payload,
+            pending_action=pending_action,
+            event_emitter=event_emitter,
+        )
 
     daily_brief_request = {} if _looks_like_daily_brief_request(message) else None
     if daily_brief_request is not None:

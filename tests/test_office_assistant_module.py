@@ -35,6 +35,7 @@ class _FakeGoogleWorkspaceManager:
         self.drive_files = drive_files or []
         self.calendar_events = calendar_events or []
         self.sent_messages: list[dict] = []
+        self.created_events: list[dict] = []
 
     def snapshot(self) -> dict:
         items = []
@@ -142,6 +143,22 @@ class _FakeGoogleWorkspaceManager:
             if str(dict(item).get("id") or "") == str(event_id):
                 return dict(item)
         raise KeyError(event_id)
+
+    def calendar_create_event(self, **kwargs) -> dict:
+        self.created_events.append(dict(kwargs))
+        attendees = [{"email": email} for email in list(kwargs.get("attendees") or [])]
+        event_id = f"created-{len(self.created_events)}"
+        return {
+            "id": event_id,
+            "summary": kwargs.get("summary") or "",
+            "status": "confirmed",
+            "description": kwargs.get("description") or "",
+            "location": kwargs.get("location") or "",
+            "attendees": attendees,
+            "start": {"dateTime": kwargs.get("start") or ""},
+            "end": {"dateTime": kwargs.get("end") or ""},
+            "htmlLink": f"https://calendar.google.com/{event_id}",
+        }
 
 
 class OfficeAssistantModuleTests(unittest.TestCase):
@@ -311,6 +328,80 @@ class OfficeAssistantModuleTests(unittest.TestCase):
             self.assertEqual(payload["event_count"], 1)
             self.assertEqual(payload["items"][0]["summary"], "Daily Standup")
             self.assertEqual(payload["highlights"][0]["meeting_link"], "https://meet.google.com/abc-defg-hij")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_create_calendar_event_requires_confirmation_before_creating(self) -> None:
+        root, state_dir, outputs_dir = self._make_state_dir("calendar_event_pending")
+        try:
+            manager = _FakeGoogleWorkspaceManager()
+            module = OfficeAssistantModule(
+                state_dir=state_dir,
+                outputs_dir=outputs_dir,
+                google_workspace_manager=manager,
+            )
+
+            payload = module.create_calendar_event(
+                summary="Client Review",
+                start="2026-04-17T10:00:00+07:00",
+                end="2026-04-17T11:00:00+07:00",
+                location="Google Meet",
+                attendees=["client@example.com"],
+                context_scope={
+                    "session_id": "telegram:42",
+                    "channel_id": "telegram",
+                    "provider": "telegram",
+                    "user_id": "42",
+                },
+                confirmed=False,
+            )
+
+            self.assertEqual(payload["status"], "needs_confirmation")
+            self.assertTrue(payload["confirmation_required"])
+            self.assertEqual(payload["summary"], "Client Review")
+            self.assertEqual(payload["attendees"], ["client@example.com"])
+            self.assertEqual(payload["artifacts"][0]["artifact_type"], "calendar_event_draft")
+            self.assertEqual(payload["context_pack"]["artifact_count"], 1)
+            self.assertEqual(len(manager.created_events), 0)
+            record = self._read_json(payload["audit_record_path"])
+            self.assertEqual(record["confirmation"]["state"], "pending")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_create_calendar_event_creates_when_confirmed(self) -> None:
+        root, state_dir, outputs_dir = self._make_state_dir("calendar_event_confirmed")
+        try:
+            manager = _FakeGoogleWorkspaceManager()
+            module = OfficeAssistantModule(
+                state_dir=state_dir,
+                outputs_dir=outputs_dir,
+                google_workspace_manager=manager,
+            )
+
+            payload = module.create_calendar_event(
+                summary="Client Review",
+                start="2026-04-17T10:00:00+07:00",
+                end="2026-04-17T11:00:00+07:00",
+                description="Review renewal plan.",
+                location="Google Meet",
+                attendees=["client@example.com"],
+                context_scope={
+                    "session_id": "telegram:42",
+                    "channel_id": "telegram",
+                    "provider": "telegram",
+                    "user_id": "42",
+                },
+                confirmed=True,
+            )
+
+            self.assertEqual(payload["status"], "completed")
+            self.assertEqual(payload["event_id"], "created-1")
+            self.assertEqual(payload["summary"], "Client Review")
+            self.assertEqual(payload["html_link"], "https://calendar.google.com/created-1")
+            self.assertEqual(manager.created_events[0]["summary"], "Client Review")
+            self.assertEqual(payload["context_pack"]["artifact_count"], 2)
+            record = self._read_json(payload["audit_record_path"])
+            self.assertEqual(record["confirmation"]["state"], "confirmed")
         finally:
             shutil.rmtree(root, ignore_errors=True)
 

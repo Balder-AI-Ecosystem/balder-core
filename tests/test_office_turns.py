@@ -78,6 +78,39 @@ class _FakeOfficeModule:
             },
         }
 
+    def create_calendar_event(self, **kwargs):
+        self.calls.append(("create_calendar_event", dict(kwargs)))
+        if kwargs.get("confirmed"):
+            return {
+                "status": "completed",
+                "calendar_id": kwargs.get("calendar_id") or "primary",
+                "event_id": "created-1",
+                "summary": kwargs.get("summary") or "",
+                "start": kwargs.get("start") or "",
+                "end": kwargs.get("end") or "",
+                "description": kwargs.get("description") or "",
+                "location": kwargs.get("location") or "",
+                "attendees": list(kwargs.get("attendees") or []),
+                "html_link": "https://calendar.google.com/created-1",
+                "artifacts": [{"artifact_id": "calendar:created-1", "label": "Client Review"}],
+                "context_pack": {
+                    "citations": [{"label": "calendar:Client Review", "url": "https://calendar.google.com/created-1"}],
+                },
+            }
+        return {
+            "status": "needs_confirmation",
+            "calendar_id": kwargs.get("calendar_id") or "primary",
+            "summary": kwargs.get("summary") or "",
+            "start": kwargs.get("start") or "",
+            "end": kwargs.get("end") or "",
+            "description": kwargs.get("description") or "",
+            "location": kwargs.get("location") or "",
+            "attendees": list(kwargs.get("attendees") or []),
+            "confirmation_required": True,
+            "artifacts": [{"artifact_id": "calendar_draft:client-review", "label": "Client Review"}],
+            "context_pack": {"citations": []},
+        }
+
 
 def _prior_office_stats_turn() -> list[dict]:
     return [
@@ -103,6 +136,30 @@ def _prior_office_stats_turn() -> list[dict]:
                     ],
                     "context_pack": {"citations": []},
                 },
+            },
+        }
+    ]
+
+
+def _prior_pending_calendar_turn() -> list[dict]:
+    return [
+        {
+            "role": "assistant",
+            "content": "Su kien lich da san sang nhung chua duoc xac nhan.",
+            "meta": {
+                "pending_action": {
+                    "control_mode": "office",
+                    "action": "create_calendar_event_confirmation",
+                    "status": "pending",
+                    "calendar_id": "primary",
+                    "summary": "Client Review",
+                    "start": "2026-04-17T10:00:00+07:00",
+                    "end": "2026-04-17T11:00:00+07:00",
+                    "description": "Review renewal plan.",
+                    "location": "Google Meet",
+                    "attendees": ["client@example.com"],
+                    "evidence_artifacts": [{"artifact_id": "calendar_draft:client-review"}],
+                }
             },
         }
     ]
@@ -242,6 +299,62 @@ class OfficeTurnTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertIsNone(result)
+
+    async def test_create_calendar_event_request_returns_preview_pending_confirmation(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message=(
+                "tao lich tieu de Client Review bat dau 2026-04-17T10:00:00+07:00 "
+                "ket thuc 2026-04-17T11:00:00+07:00 dia diem Google Meet "
+                "noi dung Review renewal plan voi client@example.com"
+            ),
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=[],
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_create_calendar_event")
+        self.assertEqual(office.calls[0][0], "create_calendar_event")
+        self.assertFalse(office.calls[0][1]["confirmed"])
+        self.assertEqual(result["pending_action"]["action"], "create_calendar_event_confirmation")
+        self.assertEqual(result["pending_action"]["summary"], "Client Review")
+        self.assertIn("xac nhan tao lich", result["content"])
+
+    async def test_confirm_create_calendar_event_uses_pending_action(self) -> None:
+        history = SimpleNamespace(saved=[])
+        office = _FakeOfficeModule()
+
+        result = await try_handle_office_turn(
+            message="xac nhan tao lich",
+            session_id="telegram:42",
+            turn_note={},
+            history=history,
+            kb=Mock(),
+            memory_module=_FakeMemoryModule(),
+            settings=SimpleNamespace(state_dir=None, outputs_dir=None),
+            prior_turns=_prior_pending_calendar_turn(),
+            office_module=office,
+            is_confirmation_only=lambda message: False,
+            event_emitter=lambda *args, **kwargs: None,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "office_create_calendar_event_confirmed")
+        self.assertEqual(office.calls[0][0], "create_calendar_event")
+        self.assertTrue(office.calls[0][1]["confirmed"])
+        self.assertEqual(office.calls[0][1]["summary"], "Client Review")
+        self.assertEqual(result["pending_action"]["status"], "cleared")
+        self.assertIn("Da tao su kien lich", result["content"])
 
 
 if __name__ == "__main__":

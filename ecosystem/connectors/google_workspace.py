@@ -507,6 +507,52 @@ class GoogleWorkspaceConnectorManager:
         )
         return dict(payload)
 
+    def calendar_create_event(
+        self,
+        *,
+        calendar_id: str = "primary",
+        summary: str,
+        start: str,
+        end: str,
+        description: str = "",
+        location: str = "",
+        attendees: list[str] | None = None,
+        timezone: str = "",
+        timeout_seconds: int = 20,
+    ) -> dict[str, Any]:
+        resolved_calendar_id = str(calendar_id or "").strip() or "primary"
+        resolved_summary = str(summary or "").strip()
+        resolved_start = str(start or "").strip()
+        resolved_end = str(end or "").strip()
+        if not resolved_summary or not resolved_start or not resolved_end:
+            raise ValueError("google_calendar create_event requires summary, start, and end")
+        event_body: dict[str, Any] = {
+            "summary": resolved_summary,
+            "start": {"dateTime": resolved_start},
+            "end": {"dateTime": resolved_end},
+        }
+        resolved_timezone = str(timezone or "").strip()
+        if resolved_timezone:
+            event_body["start"]["timeZone"] = resolved_timezone
+            event_body["end"]["timeZone"] = resolved_timezone
+        if str(description or "").strip():
+            event_body["description"] = str(description or "").strip()
+        if str(location or "").strip():
+            event_body["location"] = str(location or "").strip()
+        attendee_items = [{"email": str(item).strip()} for item in list(attendees or []) if str(item).strip()]
+        if attendee_items:
+            event_body["attendees"] = attendee_items
+        payload = self._authorized_json_request(
+            "google_calendar",
+            GOOGLE_CALENDAR_EVENTS_URL_TEMPLATE.format(
+                calendar_id=urllib.parse.quote(resolved_calendar_id, safe="")
+            ),
+            timeout_seconds=timeout_seconds,
+            method="POST",
+            json_body=event_body,
+        )
+        return dict(payload)
+
     def _connector_status(
         self,
         *,
