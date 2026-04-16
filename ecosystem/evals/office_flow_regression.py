@@ -114,6 +114,7 @@ class _RegressionGoogleWorkspaceManager:
             }
         ]
         self.sent_messages: list[dict[str, Any]] = []
+        self.created_events: list[dict[str, Any]] = []
 
     def snapshot(self) -> dict[str, Any]:
         items = []
@@ -220,6 +221,33 @@ class _RegressionGoogleWorkspaceManager:
                 return dict(item)
         raise KeyError(event_id)
 
+    def calendar_create_event(
+        self,
+        *,
+        calendar_id: str = "primary",
+        summary: str,
+        start: str,
+        end: str,
+        description: str = "",
+        location: str = "",
+        attendees: list[str] | None = None,
+        timeout_seconds: int = 20,
+    ) -> dict[str, Any]:
+        del timeout_seconds
+        payload = {
+            "id": f"created-event-{len(self.created_events) + 1}",
+            "summary": summary,
+            "status": "confirmed",
+            "description": description,
+            "location": location,
+            "attendees": [{"email": item} for item in list(attendees or [])],
+            "start": {"dateTime": start},
+            "end": {"dateTime": end},
+            "htmlLink": f"https://calendar.google.com/{calendar_id}/created-event-{len(self.created_events) + 1}",
+        }
+        self.created_events.append(payload)
+        return dict(payload)
+
 
 class OfficeFlowRegressionRunner:
     def __init__(self, *, state_dir: Path | None = None, outputs_dir: Path | None = None) -> None:
@@ -275,6 +303,49 @@ class OfficeFlowRegressionRunner:
         email_stats = module.email_stats_today(context_scope=scope)
         drive_summary = module.drive_summary(context_scope=scope)
         calendar_agenda = module.calendar_agenda(context_scope=scope)
+        calendar_event_preview = module.create_calendar_event(
+            summary="Renewal Follow-up",
+            start="2026-04-16T10:00:00+07:00",
+            end="2026-04-16T10:30:00+07:00",
+            description="Confirm next steps from planning sync.",
+            attendees=["client@example.com"],
+            confirmed=False,
+            context_scope=scope,
+        )
+        calendar_event_confirm = module.create_calendar_event(
+            summary="Renewal Follow-up",
+            start="2026-04-16T10:00:00+07:00",
+            end="2026-04-16T10:30:00+07:00",
+            description="Confirm next steps from planning sync.",
+            attendees=["client@example.com"],
+            confirmed=True,
+            context_scope=scope,
+            evidence_artifacts=list(calendar_event_preview.get("artifacts") or []),
+        )
+        reminder_preview = module.create_reminder(
+            title="Send revised proposal",
+            due_at="2026-04-16T17:00:00+07:00",
+            priority="high",
+            confirmed=False,
+            context_scope=scope,
+        )
+        reminder_confirm = module.create_reminder(
+            title="Send revised proposal",
+            due_at="2026-04-16T17:00:00+07:00",
+            priority="high",
+            confirmed=True,
+            context_scope=scope,
+            evidence_artifacts=list(reminder_preview.get("artifacts") or []),
+        )
+        meeting_notes = module.meeting_notes_summary(
+            title="Planning Sync",
+            transcript=(
+                "Decision: renew the client plan for one quarter. "
+                "Action: Alice sends the revised proposal by Friday. "
+                "Risk: legal review may delay signature."
+            ),
+            context_scope=scope,
+        )
         meeting_prep = module.meeting_prep(event_id="event-1", context_scope=scope)
         cases = [
             self._evaluate_case(
@@ -333,6 +404,56 @@ class OfficeFlowRegressionRunner:
                 lambda payload: (
                     self._require(str(payload.get("status") or "") == "completed", "calendar_agenda did not complete"),
                     self._require(int(payload.get("event_count") or 0) >= 1, "calendar_agenda missing events"),
+                ),
+            ),
+            self._evaluate_case(
+                "create_calendar_event_preview",
+                "create_calendar_event",
+                calendar_event_preview,
+                lambda payload: (
+                    self._require(str(payload.get("status") or "") == "needs_confirmation", "calendar event preview did not pause for confirmation"),
+                    self._require(bool(payload.get("confirmation_required")), "calendar event preview must require confirmation"),
+                    self._require(int(dict(payload.get("context_pack") or {}).get("artifact_count") or 0) >= 1, "calendar event preview lost artifact evidence"),
+                ),
+            ),
+            self._evaluate_case(
+                "create_calendar_event_confirm",
+                "create_calendar_event",
+                calendar_event_confirm,
+                lambda payload: (
+                    self._require(str(payload.get("status") or "") == "completed", "calendar event confirm did not complete"),
+                    self._require(str(payload.get("event_id") or "").startswith("created-event-"), "calendar event confirm missing provider event id"),
+                    self._require(bool(payload.get("confirmed")), "calendar event confirm did not retain confirmation state"),
+                ),
+            ),
+            self._evaluate_case(
+                "create_reminder_preview",
+                "create_reminder",
+                reminder_preview,
+                lambda payload: (
+                    self._require(str(payload.get("status") or "") == "needs_confirmation", "reminder preview did not pause for confirmation"),
+                    self._require(bool(payload.get("confirmation_required")), "reminder preview must require confirmation"),
+                    self._require(int(dict(payload.get("context_pack") or {}).get("artifact_count") or 0) >= 1, "reminder preview lost artifact evidence"),
+                ),
+            ),
+            self._evaluate_case(
+                "create_reminder_confirm",
+                "create_reminder",
+                reminder_confirm,
+                lambda payload: (
+                    self._require(str(payload.get("status") or "") == "completed", "reminder confirm did not complete"),
+                    self._require(str(payload.get("reminder_id") or "").startswith("reminder-"), "reminder confirm missing reminder id"),
+                    self._require(bool(payload.get("confirmed")), "reminder confirm did not retain confirmation state"),
+                ),
+            ),
+            self._evaluate_case(
+                "meeting_notes_summary",
+                "meeting_notes_summary",
+                meeting_notes,
+                lambda payload: (
+                    self._require(str(payload.get("status") or "") == "completed", "meeting_notes_summary did not complete"),
+                    self._require(len(list(payload.get("action_items") or [])) >= 1, "meeting_notes_summary missing action items"),
+                    self._require(int(dict(payload.get("context_pack") or {}).get("artifact_count") or 0) >= 1, "meeting_notes_summary lost artifact evidence"),
                 ),
             ),
             self._evaluate_case(
