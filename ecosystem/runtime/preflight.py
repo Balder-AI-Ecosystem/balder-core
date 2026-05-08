@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ecosystem.config import get_settings
-from ecosystem.execution.lab_runtime import LabRuntimeInspector
-from ecosystem.llm.client import LLMClient
+from ecosystem.intelligence.llm_serving import LLMClient
+from ecosystem.skills import LabRuntimeInspector
 
 
 @dataclass
@@ -94,8 +94,7 @@ class RuntimePreflightManager:
                 detail=f"Runtime directories are not writable: {exc.filename or exc}",
             )
         with contextlib.suppress(OSError):
-            if legacy_probe.exists():
-                legacy_probe.unlink(missing_ok=True)
+            legacy_probe.unlink(missing_ok=True)
         return RuntimePreflightCheck(
             name="runtime_paths",
             status="healthy",

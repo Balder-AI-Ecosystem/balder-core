@@ -7,10 +7,9 @@ from pathlib import Path
 from typing import Any
 
 from ecosystem.config import get_settings
-from ecosystem.execution.lab_runtime import LabRuntimeInspector
-from ecosystem.llm.models import get_model_roles
+from ecosystem.intelligence.llm_serving import get_model_roles
 from ecosystem.observability.events import read_recent_events
-from ecosystem.self_model import (
+from ecosystem.intelligence.self_model import (
     SelfBrainExporter,
     SelfModelIndexer,
     SelfModelManifestWriter,
@@ -19,6 +18,7 @@ from ecosystem.self_model import (
 )
 from ecosystem.self_upgrade.drift import DriftDetector, DriftFinding
 from ecosystem.self_upgrade.engine import SCENARIOS
+from ecosystem.skills import inspect_lab_runtime
 
 
 LIVE_RUNTIME_COMPONENTS = (
@@ -26,13 +26,13 @@ LIVE_RUNTIME_COMPONENTS = (
     "apps/cli.py",
     "ecosystem/runtime/orchestrator.py",
     "ecosystem/runtime/scheduler.py",
-    "ecosystem/cognition/intent.py",
-    "ecosystem/memory/knowledge.py",
-    "ecosystem/memory/history.py",
-    "ecosystem/memory/strategy.py",
-    "ecosystem/llm/client.py",
-    "ecosystem/llm/models.py",
-    "ecosystem/execution/sandbox.py",
+    "ecosystem/kernel/intent/routing.py",
+    "ecosystem/domains/memory/knowledge.py",
+    "ecosystem/domains/memory/history.py",
+    "ecosystem/domains/memory/strategy.py",
+    "ecosystem/intelligence/llm_serving/client.py",
+    "ecosystem/intelligence/llm_serving/models.py",
+    "ecosystem/skills/sandbox.py",
     "ecosystem/research/pulse.py",
     "ecosystem/self_upgrade/autonomy.py",
     "ecosystem/self_upgrade/engine.py",
@@ -40,12 +40,12 @@ LIVE_RUNTIME_COMPONENTS = (
     "ecosystem/observability/tracing.py",
 )
 CRITICAL_PATHS = (
-    "main.py",
+    "apps/cli.py",
     "apps/api.py",
     "ecosystem/runtime/orchestrator.py",
-    "ecosystem/cognition/intent.py",
-    "ecosystem/memory/knowledge.py",
-    "ecosystem/llm/client.py",
+    "ecosystem/kernel/intent/routing.py",
+    "ecosystem/domains/memory/knowledge.py",
+    "ecosystem/intelligence/llm_serving/client.py",
 )
 
 
@@ -195,9 +195,11 @@ class SelfAuditManager:
 
     def _build_snapshot(self, *, lab_runtime: Any | None = None) -> SystemSnapshot:
         if lab_runtime is None:
-            lab_runtime, _ = LabRuntimeInspector(state_dir=self.state_dir).inspect(
+            lab_runtime, _ = inspect_lab_runtime(
                 requested_mode=self.settings.lab_sandbox_mode,
                 docker_image=self.settings.lab_docker_image,
+                state_dir=self.state_dir,
+                outputs_dir=self.settings.outputs_dir,
             )
         runtime_components = [relative for relative in LIVE_RUNTIME_COMPONENTS if (self.root_dir / relative).exists()]
         effective_mode = str(getattr(lab_runtime, "effective_mode", self.settings.lab_sandbox_mode))
