@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ecosystem.config import get_settings
-from ecosystem.llm.models import get_model_roles
+from ecosystem.intelligence.llm_serving import get_model_roles
 from ecosystem.observability.events import emit_event
 from ecosystem.research.crawlers import LiveSignalCrawler
 from ecosystem.research.health import SourceHealthMonitor, SourceHealthRecord

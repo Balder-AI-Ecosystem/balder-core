@@ -3,13 +3,30 @@ from __future__ import annotations
 import asyncio
 import re
 import unicodedata
+from types import SimpleNamespace
+from uuid import uuid4
+from urllib.parse import urlencode
 from typing import Any
 
-from ecosystem.cognition.intent import IntentDecision
+from ecosystem.domains.action_router import record_routing_outcome
+from ecosystem.kernel.intent import IntentDecision
 from ecosystem.observability.events import emit_event
 from ecosystem.observability.tracing import trace_span
-from ecosystem.office import OfficeAssistantModule
-from ecosystem.office.context import normalize_context_scope
+from ecosystem.runtime.belief_calibration import record_belief_calibration_event
+from ecosystem.kernel.execution_handoff import execute_browser_open_url_async
+from ecosystem.domains.office import OfficeAssistantModule
+from ecosystem.domains.office.context import normalize_context_scope
+from ecosystem.contracts import TaskRequest
+from ecosystem.runtime.office_composite_stage import maybe_handle_office_composite_route
+from ecosystem.runtime.office_pending_stage import maybe_handle_pending_office_turn
+from ecosystem.runtime.office_route_stage import resolve_office_route, resolve_office_route_with_compat_fallback
+from ecosystem.runtime.office_action_stage import maybe_handle_office_action_route
+from ecosystem.runtime.office_skill_stage import maybe_handle_office_skill_route
+from ecosystem.runtime.belief_policy import evaluate_belief_policy, summarize_belief_policy_analytics
+from ecosystem.runtime.belief_reliability import belief_reliability
+from ecosystem.runtime.belief_state import build_belief_summary, extend_belief_summary
+from ecosystem.skills import SkillRepoRegistry, load_local_plugin_skill
+from ecosystem.runtime.office_route_contract import OfficeRouteEnvelope, plan_office_route
 
 
 _SEND_PREFIX_PATTERNS = (
@@ -128,6 +145,33 @@ _EMAIL_TRIAGE_HINTS = (
     "inbox",
     "phan loai email",
 )
+_EMAIL_OPEN_UI_HINTS = (
+    "mo email",
+    "mở email",
+    "mo gmail",
+    "mở gmail",
+    "mo hop thu",
+    "mở hộp thư",
+    "mo inbox",
+    "open email",
+    "open gmail",
+    "open inbox",
+    "vao gmail",
+    "vào gmail",
+)
+_EMAIL_COMPOSE_UI_HINTS = (
+    "viet email",
+    "viết email",
+    "soan email",
+    "soạn email",
+    "viet mail",
+    "viết mail",
+    "soan mail",
+    "soạn mail",
+    "compose email",
+    "draft email",
+    "new email",
+)
 _EMAIL_STATS_HINTS = (
     "thong ke email",
     "bao nhieu email",
@@ -224,6 +268,8 @@ _ORDINAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _DATETIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+\-]\d{2}:\d{2})?")
+_QUERY_DAYS_BACK_PATTERN = re.compile(r"\bnewer_than:(?P<days>\d+)d\b", re.IGNORECASE)
+_QUERY_LABEL_FILTER_PATTERN = re.compile(r"\blabel:(?P<label>[A-Za-z0-9_\-]+)\b", re.IGNORECASE)
 
 
 def _normalize(text: str) -> str:
@@ -280,12 +326,374 @@ def _office_context_scope(session_id: str | None) -> dict[str, Any]:
     )
 
 
+_EXTERNAL_OFFICE_CAPABILITIES: dict[str, str] = {
+    "office.email_stats_today": "office_mail.mail_stats",
+    "office.email_triage": "office_mail.triage_inbox",
+    "office.draft_reply": "office_mail.draft_reply",
+    "office.send_email": "office_mail.send_test",
+    "office.calendar_agenda": "office_calendar.calendar_agenda",
+    "office.create_calendar_event": "office_calendar.create_calendar_event",
+    "office.meeting_prep": "office_calendar.meeting_prep",
+    "office.create_reminder": "office_reminder.create_reminder",
+    "office.list_reminders": "office_reminder.list_reminders",
+    "office.meeting_notes_summary": "office_docs.meeting_notes_summary",
+    "office.compose_document": "office_docs.compose_document",
+}
+
+_EXTERNAL_OFFICE_RISK_CLASS: dict[str, str] = {
+    "office_mail.send_test": "external_write",
+    "office_calendar.create_calendar_event": "external_write",
+    "office_reminder.create_reminder": "external_write",
+}
+
+
+def _external_office_capability(route_endpoint: str) -> str | None:
+    return _EXTERNAL_OFFICE_CAPABILITIES.get(str(route_endpoint or "").strip())
+
+
+def _external_office_mail_capability(route_endpoint: str) -> str | None:
+    capability = _external_office_capability(route_endpoint)
+    if capability and capability.startswith("office_mail."):
+        return capability
+    return None
+
+
+def _external_office_calendar_capability(route_endpoint: str) -> str | None:
+    capability = _external_office_capability(route_endpoint)
+    if capability and capability.startswith("office_calendar."):
+        return capability
+    return None
+
+
+def _external_office_reminder_capability(route_endpoint: str) -> str | None:
+    capability = _external_office_capability(route_endpoint)
+    if capability and capability.startswith("office_reminder."):
+        return capability
+    return None
+
+
+def _external_office_docs_capability(route_endpoint: str) -> str | None:
+    capability = _external_office_capability(route_endpoint)
+    if capability and capability.startswith("office_docs."):
+        return capability
+    return None
+
+
+def _payload_from_task_result(result) -> dict[str, Any]:
+    payload = result.artifacts.get("result") if isinstance(result.artifacts, dict) else None
+    if isinstance(payload, dict):
+        return dict(payload)
+    return {
+        "status": result.status,
+        "detail": result.detail,
+        "failure_category": result.failure_category,
+        "next_actions": list(result.next_actions or []),
+    }
+
+
+def _canonicalize_external_office_status(value: Any) -> str:
+    normalized = str(value or "").strip().lower()
+    if normalized in {"ok", "completed", "success"}:
+        return "completed"
+    if normalized in {"confirmation_required", "needs_confirmation", "awaiting_confirmation", "preview"}:
+        return "needs_confirmation"
+    if normalized in {"error", "failed", "blocked"}:
+        return "failed"
+    return normalized or "failed"
+
+
+def _extract_days_back_from_query(query: str, *, default: int) -> int:
+    match = _QUERY_DAYS_BACK_PATTERN.search(str(query or ""))
+    if match is None:
+        return default
+    try:
+        return max(1, int(match.group("days")))
+    except (TypeError, ValueError):
+        return default
+
+
+def _extract_label_filter_from_query(query: str) -> str | None:
+    raw = str(query or "")
+    if "in:inbox" in raw.lower():
+        return "INBOX"
+    match = _QUERY_LABEL_FILTER_PATTERN.search(raw)
+    if match is None:
+        return None
+    label = str(match.group("label") or "").strip()
+    return label or None
+
+
+def _translate_external_office_request(route_endpoint: str, parameters: dict[str, Any]) -> dict[str, Any]:
+    payload = dict(parameters or {})
+    if route_endpoint == "office.email_stats_today":
+        return {
+            "days_back": _extract_days_back_from_query(str(payload.get("query") or ""), default=7),
+        }
+    if route_endpoint == "office.email_triage":
+        return {
+            "max_emails": int(payload.get("max_results") or 20),
+            "label_filter": _extract_label_filter_from_query(str(payload.get("query") or "")),
+            "days_back": _extract_days_back_from_query(str(payload.get("query") or ""), default=3),
+        }
+    if route_endpoint == "office.draft_reply":
+        return {
+            "message_id": str(payload.get("message_id") or ""),
+            "tone": str(payload.get("tone") or "professional"),
+            "instructions": str(payload.get("instruction") or payload.get("instructions") or "").strip() or None,
+            "dry_run": bool(payload.get("dry_run") or False),
+        }
+    if route_endpoint == "office.send_email":
+        return {
+            "to": str(payload.get("recipient") or payload.get("to") or ""),
+            "subject": str(payload.get("subject") or ""),
+            "body": str(payload.get("body_text") or payload.get("body") or ""),
+            "dry_run": bool(payload.get("dry_run") or False),
+            "confirmed": bool(payload.get("confirmed") or False),
+            "confirmation_token": payload.get("confirmation_token"),
+        }
+    return payload
+
+
+def _normalize_external_office_mail_payload(
+    route_endpoint: str,
+    payload: dict[str, Any],
+    *,
+    original_parameters: dict[str, Any],
+) -> dict[str, Any]:
+    normalized = dict(payload or {})
+    if route_endpoint == "office.email_stats_today":
+        top_senders = []
+        for item in list(normalized.get("top_senders") or []):
+            if not isinstance(item, dict):
+                continue
+            top_senders.append(
+                {
+                    "sender": str(item.get("email") or item.get("sender") or "unknown").strip(),
+                    "count": int(item.get("count") or 0),
+                }
+            )
+        labels_summary = dict(normalized.get("labels_summary") or {})
+        return {
+            "status": _canonicalize_external_office_status(normalized.get("status")),
+            "message_count": int(normalized.get("total_received") or 0),
+            "stats": {
+                "unread_count": int(normalized.get("unread_count") or 0),
+                "important_count": int(labels_summary.get("important") or labels_summary.get("primary") or 0),
+                "attention_count": int(labels_summary.get("important") or labels_summary.get("primary") or 0),
+                "attachment_count": 0,
+            },
+            "top_senders": top_senders,
+            "labels_summary": labels_summary,
+            "detail": str(normalized.get("detail") or "").strip() or None,
+        }
+    if route_endpoint == "office.email_triage":
+        items = []
+        attention_count = 0
+        for item in list(normalized.get("emails") or []):
+            if not isinstance(item, dict):
+                continue
+            priority = str(item.get("priority") or "normal").strip().lower() or "normal"
+            needs_attention = priority == "high"
+            if needs_attention:
+                attention_count += 1
+            category = "action" if needs_attention else "normal"
+            items.append(
+                {
+                    "id": str(item.get("id") or ""),
+                    "thread_id": str(item.get("thread_id") or item.get("id") or ""),
+                    "subject": str(item.get("subject") or ""),
+                    "from": str(item.get("from") or ""),
+                    "date": str(item.get("date") or ""),
+                    "snippet": str(item.get("snippet") or ""),
+                    "category": category,
+                    "needs_attention": needs_attention,
+                    "label_ids": [str(value) for value in list(item.get("labels") or []) if str(value).strip()],
+                    "priority": priority,
+                }
+            )
+        return {
+            "status": _canonicalize_external_office_status(normalized.get("status")),
+            "message_count": int(normalized.get("total") or len(items)),
+            "attention_count": attention_count,
+            "items": items,
+            "detail": str(normalized.get("summary") or normalized.get("detail") or "").strip() or None,
+        }
+    if route_endpoint == "office.draft_reply":
+        recipient = str(normalized.get("original_from") or original_parameters.get("recipient") or "").strip()
+        return {
+            "status": _canonicalize_external_office_status(normalized.get("status")),
+            "message_id": str(original_parameters.get("message_id") or ""),
+            "draft": {
+                "recipient": recipient,
+                "subject": str(normalized.get("draft_subject") or ""),
+                "body_text": str(normalized.get("draft_body") or ""),
+                "thread_id": str(normalized.get("thread_id") or ""),
+            },
+            "detail": str(normalized.get("detail") or "").strip() or None,
+            "artifacts": list(normalized.get("artifacts") or []),
+        }
+    if route_endpoint == "office.send_email":
+        preview = dict(normalized.get("preview") or {})
+        recipient = str(preview.get("to") or original_parameters.get("recipient") or original_parameters.get("to") or "").strip()
+        subject = str(preview.get("subject") or original_parameters.get("subject") or "").strip()
+        body_preview = str(preview.get("body") or original_parameters.get("body_text") or original_parameters.get("body") or "")
+        return {
+            "status": _canonicalize_external_office_status(normalized.get("status")),
+            "recipient": recipient,
+            "subject": subject,
+            "body_preview": body_preview,
+            "message_id": normalized.get("message_id"),
+            "detail": str(normalized.get("detail") or "").strip() or None,
+            "artifacts": list(normalized.get("artifacts") or []),
+        }
+    return normalized
+
+
+def _normalize_external_office_payload(
+    route_endpoint: str,
+    payload: dict[str, Any],
+    *,
+    original_parameters: dict[str, Any],
+) -> dict[str, Any]:
+    if route_endpoint.startswith("office.email") or route_endpoint in {"office.draft_reply", "office.send_email"}:
+        return _normalize_external_office_mail_payload(
+            route_endpoint,
+            payload,
+            original_parameters=original_parameters,
+        )
+    return dict(payload or {})
+
+
+def _execute_external_office_skill(
+    *,
+    route_endpoint: str,
+    parameters: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any] | None:
+    capability = _external_office_capability(route_endpoint)
+    if not capability:
+        return None
+    registry = SkillRepoRegistry()
+    registered = registry.resolve_capability(capability)
+    if registered is None or registered.status != "enabled" or registered.mode != "local_plugin":
+        return None
+    skill = load_local_plugin_skill(registered)
+    translated_parameters = _translate_external_office_request(route_endpoint, parameters)
+    request = TaskRequest(
+        task_id=f"office-skill-{uuid4().hex}",
+        task_type=capability,
+        capability=capability,
+        parameters=translated_parameters,
+        risk_class=_EXTERNAL_OFFICE_RISK_CLASS.get(capability, "read_only"),
+        session_id=session_id,
+    )
+    result = skill.execute(request)
+    return _normalize_external_office_payload(
+        route_endpoint,
+        _payload_from_task_result(result),
+        original_parameters=dict(parameters or {}),
+    )
+
+
+def _execute_external_office_mail_skill(
+    *,
+    route_endpoint: str,
+    parameters: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any] | None:
+    if not _external_office_mail_capability(route_endpoint):
+        return None
+    return _execute_external_office_skill(
+        route_endpoint=route_endpoint,
+        parameters=parameters,
+        session_id=session_id,
+    )
+
+
+def _execute_external_office_calendar_skill(
+    *,
+    route_endpoint: str,
+    parameters: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any] | None:
+    if not _external_office_calendar_capability(route_endpoint):
+        return None
+    return _execute_external_office_skill(
+        route_endpoint=route_endpoint,
+        parameters=parameters,
+        session_id=session_id,
+    )
+
+
+def _execute_external_office_reminder_skill(
+    *,
+    route_endpoint: str,
+    parameters: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any] | None:
+    if not _external_office_reminder_capability(route_endpoint):
+        return None
+    return _execute_external_office_skill(
+        route_endpoint=route_endpoint,
+        parameters=parameters,
+        session_id=session_id,
+    )
+
+
+def _execute_external_office_docs_skill(
+    *,
+    route_endpoint: str,
+    parameters: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any] | None:
+    if not _external_office_docs_capability(route_endpoint):
+        return None
+    return _execute_external_office_skill(
+        route_endpoint=route_endpoint,
+        parameters=parameters,
+        session_id=session_id,
+    )
+
+
+async def _invoke_office_skill_with_fallback(
+    *,
+    allow_external_skill_repo: bool,
+    external_runner,
+    route_endpoint: str,
+    parameters: dict[str, Any],
+    session_id: str | None,
+    local_callable,
+) -> dict[str, Any]:
+    if allow_external_skill_repo:
+        payload = await asyncio.to_thread(
+            external_runner,
+            route_endpoint=route_endpoint,
+            parameters=parameters,
+            session_id=session_id,
+        )
+        if payload is not None:
+            return payload
+    return await asyncio.to_thread(local_callable, **parameters)
+
+
 def _looks_like_send_email_request(message: str) -> bool:
     normalized = _normalize(message)
     has_email = _EMAIL_PATTERN.search(str(message or "")) is not None
     has_verb = any(token in normalized for token in _SEND_INTENT_TOKENS)
     has_mail_noun = "mail" in normalized or "email" in normalized
     return has_email and has_verb and has_mail_noun
+
+
+def _looks_like_explicit_send_email_payload(message: str) -> bool:
+    raw = str(message or "").strip()
+    subject_match = _SUBJECT_MARKER_PATTERN.search(raw)
+    body_match = _BODY_MARKER_PATTERN.search(raw)
+    if not subject_match or not body_match:
+        return False
+    if subject_match.start() > body_match.start():
+        return False
+    recipient_match = _EMAIL_PATTERN.search(raw[: subject_match.start()])
+    return recipient_match is not None
 
 
 def _looks_like_draft_reply_request(message: str) -> bool:
@@ -300,12 +708,31 @@ def _looks_like_daily_brief_request(message: str) -> bool:
 
 def _looks_like_email_triage_request(message: str) -> bool:
     normalized = _normalize(message)
-    if any(phrase in normalized for phrase in _EMAIL_TRIAGE_HINTS):
+    if any(phrase in normalized for phrase in _EMAIL_TRIAGE_HINTS) or any(token in normalized for token in ("tom tat", "tóm tắt", "tong hop", "tổng hợp", "bao cao", "báo cáo")):
         return True
+    if any(phrase in normalized for phrase in _EMAIL_OPEN_UI_HINTS):
+        return False
     return ("email" in normalized or "mail" in normalized) and any(
-        token in normalized for token in ("kiem tra", "xem", "tom tat", "inbox")
+        token in normalized for token in ("kiem tra", "xem", "inbox")
     )
 
+
+def _looks_like_open_email_ui_request(message: str) -> bool:
+    normalized = _normalize(message)
+    if any(phrase in normalized for phrase in _EMAIL_TRIAGE_HINTS) or any(token in normalized for token in ("tom tat", "tóm tắt", "tong hop", "tổng hợp", "bao cao", "báo cáo")):
+        return False
+    return any(phrase in normalized for phrase in _EMAIL_OPEN_UI_HINTS)
+
+
+def _looks_like_compose_email_ui_request(message: str) -> bool:
+    normalized = _normalize(message)
+    if _looks_like_draft_reply_request(message):
+        return False
+    if _looks_like_explicit_send_email_payload(message):
+        return False
+    if "tra loi" in normalized or "reply" in normalized:
+        return False
+    return any(phrase in normalized for phrase in _EMAIL_COMPOSE_UI_HINTS)
 
 def _looks_like_email_stats_request(message: str) -> bool:
     normalized = _normalize(message)
@@ -351,7 +778,13 @@ def _looks_like_meeting_notes_request(message: str) -> bool:
 
 def _looks_like_document_compose_request(message: str) -> bool:
     normalized = _normalize(message)
-    return any(phrase in normalized for phrase in _DOCUMENT_COMPOSE_HINTS)
+    if any(phrase in normalized for phrase in _DOCUMENT_COMPOSE_HINTS):
+        return True
+    compose_verbs = ("soan", "viet", "tao", "lap", "draft", "compose", "write", "create")
+    document_targets = ("tai lieu", "van ban", "word", "google docs", "document", "doc")
+    return any(verb in normalized for verb in compose_verbs) and any(
+        target in normalized for target in document_targets
+    )
 
 
 def _looks_like_drive_summary_request(message: str) -> bool:
@@ -401,6 +834,50 @@ def _extract_email_triage_request(message: str) -> dict[str, Any] | None:
     return {
         "query": query,
         "max_results": _extract_count(message, default=20, maximum=50),
+    }
+
+
+def _extract_open_email_ui_request(message: str) -> dict[str, Any] | None:
+    if not _looks_like_open_email_ui_request(message):
+        return None
+    return {
+        "url": "https://mail.google.com/mail/u/0/#inbox",
+        "label": "Gmail inbox",
+    }
+
+
+def _extract_compose_email_ui_request(message: str) -> dict[str, Any] | None:
+    raw = str(message or "").strip()
+    if not _looks_like_compose_email_ui_request(raw):
+        return None
+
+    recipient_match = _EMAIL_PATTERN.search(raw)
+    recipient = str(recipient_match.group("email") if recipient_match else "").strip()
+    subject_match = _SUBJECT_MARKER_PATTERN.search(raw)
+    body_match = _BODY_MARKER_PATTERN.search(raw)
+
+    subject = ""
+    body_text = ""
+    if subject_match and body_match and subject_match.start() < body_match.start():
+        subject = _clean_value(raw[subject_match.end() : body_match.start()])
+        body_text = _clean_value(raw[body_match.end() :])
+    elif body_match:
+        body_text = _clean_value(raw[body_match.end() :])
+
+    query_payload = {"tf": "cm", "fs": "1"}
+    if recipient:
+        query_payload["to"] = recipient
+    if subject:
+        query_payload["su"] = subject
+    if body_text:
+        query_payload["body"] = body_text
+    compose_url = f"https://mail.google.com/mail/u/0/?{urlencode(query_payload)}"
+    return {
+        "url": compose_url,
+        "label": "Gmail compose",
+        "recipient": recipient,
+        "subject": subject,
+        "body_text": body_text,
     }
 
 
@@ -770,6 +1247,24 @@ def _format_drive_summary_content(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _format_composite_office_content(payload: dict[str, Any]) -> str:
+    sections: list[str] = []
+    if isinstance(payload.get("email_triage"), dict):
+        sections.append(_format_email_triage_content(dict(payload.get("email_triage") or {})))
+    if isinstance(payload.get("draft_reply"), dict):
+        sections.append(_office_result_content(dict(payload.get("draft_reply") or {}), mode="draft_reply"))
+    if isinstance(payload.get("drive_summary"), dict):
+        sections.append(_format_drive_summary_content(dict(payload.get("drive_summary") or {})))
+    if isinstance(payload.get("calendar_agenda"), dict):
+        sections.append(_format_calendar_agenda_content(dict(payload.get("calendar_agenda") or {})))
+    if isinstance(payload.get("meeting_prep"), dict):
+        sections.append(_format_meeting_prep_content(dict(payload.get("meeting_prep") or {})))
+    recommendations = [str(item).strip() for item in list(payload.get("recommendations") or []) if str(item).strip()]
+    if recommendations:
+        sections.append("Goi y tiep theo:\n" + "\n".join(f"- {item}" for item in recommendations[:4]))
+    return "\n\n".join(section for section in sections if section.strip())
+
+
 def _format_daily_brief_content(payload: dict[str, Any]) -> str:
     status = str(payload.get("status") or "").strip()
     if status not in {"completed", "partial"}:
@@ -1113,7 +1608,7 @@ def _extract_draft_reply_request(message: str) -> dict[str, Any] | None:
 
 def _looks_like_confirm_send(message: str, is_confirmation_only) -> bool:
     normalized = _normalize(message)
-    return bool(is_confirmation_only(message) or any(normalized.startswith(item) for item in _CONFIRM_SEND_PATTERNS))
+    return bool(is_confirmation_only(message) or any(item in normalized for item in _CONFIRM_SEND_PATTERNS))
 
 
 def _looks_like_cancel_send(message: str) -> bool:
@@ -1227,6 +1722,14 @@ def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
         return "Da huy yeu cau tao reminder dang cho xac nhan."
     if mode == "followup_detail":
         return str(payload.get("detail") or "Khong tim thay muc office phu hop.").strip()
+    if mode == "open_email_ui" and str(payload.get("status") or "") == "completed":
+        label = str(payload.get("label") or "Gmail").strip()
+        return f"Da mo truc tiep {label}."
+    if mode == "compose_email_ui" and str(payload.get("status") or "") == "completed":
+        recipient = str(payload.get("recipient") or "").strip()
+        if recipient:
+            return f"Da mo khung soan email cho {recipient}."
+        return "Da mo khung soan email trong Gmail."
     if mode == "email_triage":
         return _format_email_triage_content(payload)
     if mode == "email_stats_today":
@@ -1243,6 +1746,8 @@ def _office_result_content(payload: dict[str, Any], *, mode: str) -> str:
         return _format_drive_summary_content(payload)
     if mode == "daily_brief":
         return _format_daily_brief_content(payload)
+    if mode == "composite_office":
+        return _format_composite_office_content(payload)
     return str(payload.get("detail") or "Office action completed.").strip()
 
 
@@ -1261,6 +1766,14 @@ def _finalize_office_turn(
     event_emitter=emit_event,
 ) -> dict[str, Any]:
     emit_event = event_emitter
+    surface_payload = {
+        "turn_kind": "action",
+        "action_surface": "office",
+        "domain_bucket": "work",
+        "handler_family": "office_assistant",
+        "routing_source": "office_router",
+        "entry_module": "office",
+    }
     intent = IntentDecision(
         intent=action,
         mode="chat",
@@ -1272,10 +1785,34 @@ def _finalize_office_turn(
         confidence=1.0,
     )
     grounding_contract = memory_module.assess_grounding(kb, [], primary_lane="office")
+    control_mode = "critical" if pending_action is not None else "chat"
+    belief_summary = build_belief_summary(
+        message=message,
+        intent=intent,
+        control={"control_mode": control_mode},
+        surface_decision=SimpleNamespace(action_surface="office"),
+        reasoning_advisory={
+            "used": False,
+            "latency_ms": 0,
+            "error": None,
+            "advisory": None,
+            "model": None,
+        },
+        self_query=SimpleNamespace(activated=False, query_type=""),
+        extra_observations=_office_extra_observations(office_detail=office_detail, pending_action=pending_action),
+    )
+    belief_summary = extend_belief_summary(
+        belief_summary,
+        extra_observations=_office_grounding_observations(grounding_contract),
+    )
+    runtime_control_mode = _office_runtime_control_mode(
+        pending_action=pending_action,
+        belief_summary=belief_summary,
+    )
     assistant_meta = {
         "mode": intent.mode,
         "intent": intent.intent,
-        "control_mode": "chat",
+        "control_mode": runtime_control_mode,
         "action": action,
         "reasoning_would_escalate": False,
         "reasoning_escalation_reason": "not_needed",
@@ -1283,16 +1820,36 @@ def _finalize_office_turn(
         "reasoning_advisory_used": False,
         "session_id": session_id or "default",
         "turn_note": turn_note,
+        "belief_summary": belief_summary,
         "office_action": office_detail,
         "pending_action": pending_action,
+        **surface_payload,
     }
+    belief_policy_summary = evaluate_belief_policy(
+        belief_summary=belief_summary,
+        control_mode=runtime_control_mode,
+        pending_action=pending_action,
+        action=action,
+        action_surface="office",
+    )
+    belief_policy_analytics = summarize_belief_policy_analytics(belief_policy_summary)
+    assistant_meta["belief_policy_summary"] = belief_policy_summary
+    assistant_meta["belief_policy_analytics"] = belief_policy_analytics
     memory_module.save_history_message(history, "assistant", content, meta=assistant_meta)
+    record_belief_calibration_event(
+        belief_summary=belief_summary,
+        belief_policy_summary=belief_policy_summary,
+        belief_policy_analytics=belief_policy_analytics,
+        session_id=session_id,
+        action=action,
+        control_mode=runtime_control_mode,
+    )
     emit_event(
         "turn_completed",
         {
             "message": message,
             "mode": intent.mode,
-            "control_mode": "chat",
+            "control_mode": runtime_control_mode,
             "action": action,
             "intent": intent.intent,
             "model": "office_assistant",
@@ -1308,17 +1865,40 @@ def _finalize_office_turn(
             "reasoning_advisory_used": False,
             "reasoning_model": None,
             "reasoning_error": None,
+            "belief_summary": belief_summary,
+            "belief_policy_summary": belief_policy_summary,
+            "belief_policy_analytics": belief_policy_analytics,
             "intent_confidence_score": 1.0,
             "knowledge_conflict_score": memory_module.knowledge_conflict_score(kb),
             "answer_confidence_mode": grounding_contract.get("mode"),
             "answer_confidence_score": grounding_contract.get("confidence"),
+            **surface_payload,
         },
+    )
+    emit_event(
+        "belief_policy_evaluated",
+        {
+            "message": message,
+            "session_id": session_id or "default",
+            "intent": intent.intent,
+            "control_mode": runtime_control_mode,
+            "action": action,
+            "belief_policy_summary": belief_policy_summary,
+            "belief_policy_analytics": belief_policy_analytics,
+            **surface_payload,
+        },
+    )
+    record_routing_outcome(
+        message=message,
+        entry_module=surface_payload.get("entry_module"),
+        action_surface=surface_payload.get("action_surface"),
+        session_id=session_id,
     )
     return {
         "content": content,
         "model": "office_assistant",
         "mode": intent.mode,
-        "control_mode": "chat",
+        "control_mode": runtime_control_mode,
         "action": action,
         "intent": intent.intent,
         "complexity": intent.complexity,
@@ -1341,10 +1921,87 @@ def _finalize_office_turn(
             "advisory": None,
             "model": None,
         },
+        "belief_summary": belief_summary,
+        "belief_policy_summary": belief_policy_summary,
+        "belief_policy_analytics": belief_policy_analytics,
         "grounding": grounding_contract,
         "knowledge_hits": [],
         "office_action": office_detail,
+        **surface_payload,
     }
+
+
+def _office_runtime_control_mode(*, pending_action: dict[str, Any] | None, belief_summary: dict[str, Any] | None) -> str:
+    if pending_action is not None:
+        return "critical"
+    recommended_action = str(dict((belief_summary or {}).get("decision") or {}).get("recommended_action") or "").strip()
+    if recommended_action == "ask_confirm":
+        return "critical"
+    return "chat"
+
+
+def _office_grounding_observations(grounding_contract: dict[str, Any] | None) -> list[dict[str, Any]]:
+    payload = dict(grounding_contract or {})
+    if not payload:
+        return []
+    confidence = float(payload.get("confidence") or 0.0)
+    confidence_bucket = "high" if confidence >= 0.85 else "medium" if confidence >= 0.6 else "low"
+    return [
+        {
+            "source": "grounding_contract",
+            "kind": "answer_grounding",
+            "reliability": belief_reliability("grounding_contract"),
+            "summary": (
+                f"mode={str(payload.get('mode') or 'unknown').strip()} "
+                f"confidence={round(confidence, 2)} "
+                f"confidence_bucket={confidence_bucket} "
+                f"primary_lane={str(payload.get('primary_lane') or 'office').strip() or 'office'}"
+            ).strip(),
+        }
+    ]
+
+
+def _office_extra_observations(*, office_detail: dict[str, Any], pending_action: dict[str, Any] | None) -> list[dict[str, Any]]:
+    detail = dict(office_detail or {})
+    if not detail and pending_action is None:
+        return []
+    payload_ready = any(
+        str(detail.get(key) or "").strip()
+        for key in ("recipient", "subject", "summary", "title", "start", "due_at")
+    )
+    attendee_count = len(list(detail.get("attendees") or [])) if isinstance(detail.get("attendees"), list) else 0
+    return [
+        {
+            "source": "office_action",
+            "kind": "action_status",
+            "reliability": belief_reliability("office_action"),
+            "summary": (
+                f"status={str(detail.get('status') or 'unknown').strip()} "
+                f"mode={str(detail.get('mode') or 'unknown').strip()} "
+                f"payload_ready={str(payload_ready).lower()} "
+                f"pending={str(pending_action is not None).lower()} "
+                f"recipient={str(detail.get('recipient') or '').strip() or 'unknown'} "
+                f"subject={str(detail.get('subject') or '').strip() or 'unknown'} "
+                f"summary={str(detail.get('summary') or detail.get('title') or '').strip() or 'unknown'} "
+                f"attendee_count={attendee_count}"
+            ).strip(),
+        }
+    ]
+
+
+def _office_route_from_envelope(route_envelope: dict[str, Any] | None) -> OfficeRouteEnvelope | None:
+    envelope = dict(route_envelope or {})
+    if str(envelope.get("action_surface") or "").strip().lower() != "office":
+        return None
+    endpoint = str(envelope.get("endpoint") or "").strip()
+    if not endpoint.startswith("office."):
+        return None
+    return OfficeRouteEnvelope(
+        endpoint=endpoint,
+        arguments=dict(envelope.get("arguments") or {}),
+        confidence=float(envelope.get("confidence") or 0.0),
+        routing_source="route_envelope",
+    )
 
 
 async def try_handle_office_turn(
@@ -1359,11 +2016,14 @@ async def try_handle_office_turn(
     prior_turns: list[dict[str, Any]],
     office_module: OfficeAssistantModule | None = None,
     is_confirmation_only,
+    route_envelope: dict[str, Any] | None = None,
+    allow_route_replanning: bool = True,
     event_emitter=emit_event,
 ) -> dict[str, Any] | None:
     emit_event = event_emitter
     if _looks_like_benchmark_message(message):
         return None
+    allow_external_skill_repo = office_module is None
     office_module = office_module or OfficeAssistantModule(
         state_dir=settings.state_dir,
         outputs_dir=settings.outputs_dir,
@@ -1372,713 +2032,156 @@ async def try_handle_office_turn(
     pending_send = _latest_office_pending_send(prior_turns)
     pending_calendar_event = _latest_office_pending_calendar_event(prior_turns)
     pending_reminder = _latest_office_pending_reminder(prior_turns)
-
-    if pending_send and _looks_like_cancel_send(message):
-        office_detail = {
-            "status": "cancelled",
-            "detail": "Pending office email send was cancelled.",
-            "pending_action": pending_send,
-        }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(office_detail, mode="send_cancelled"),
-            action="office_send_email_cancelled",
-            office_detail=office_detail,
-            pending_action={"control_mode": "office", "action": "send_email_confirmation", "status": "cleared"},
-            event_emitter=event_emitter,
-        )
-
-    if pending_send and _looks_like_confirm_send(message, is_confirmation_only):
-        with trace_span("office_send_email", label="Office Send Email"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_SEND_EMAIL",
-                    "message": f"Sending confirmed office email to {pending_send.get('recipient')}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.send_email,
-                recipient=str(pending_send.get("recipient") or ""),
-                subject=str(pending_send.get("subject") or ""),
-                body_text=str(pending_send.get("body_text") or ""),
-                cc=list(pending_send.get("cc") or []),
-                bcc=list(pending_send.get("bcc") or []),
-                thread_id=str(pending_send.get("thread_id") or ""),
-                confirmed=True,
-                context_scope=context_scope,
-                evidence_artifacts=[dict(item) for item in list(pending_send.get("evidence_artifacts") or []) if isinstance(item, dict)],
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="send_confirmed"),
-            action="office_send_email_confirmed",
-            office_detail=payload,
-            pending_action={"control_mode": "office", "action": "send_email_confirmation", "status": "cleared"},
-            event_emitter=event_emitter,
-        )
-
-    if pending_calendar_event and _looks_like_cancel_calendar_event(message):
-        office_detail = {
-            "status": "cancelled",
-            "detail": "Pending office calendar event creation was cancelled.",
-            "pending_action": pending_calendar_event,
-        }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(office_detail, mode="calendar_event_cancelled"),
-            action="office_create_calendar_event_cancelled",
-            office_detail=office_detail,
-            pending_action={"control_mode": "office", "action": "create_calendar_event_confirmation", "status": "cleared"},
-            event_emitter=event_emitter,
-        )
-
-    if pending_calendar_event and _looks_like_confirm_calendar_event(message, is_confirmation_only):
-        with trace_span("office_create_calendar_event", label="Office Create Calendar Event"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_CREATE_CALENDAR_EVENT",
-                    "message": f"Creating confirmed calendar event {pending_calendar_event.get('summary')}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.create_calendar_event,
-                summary=str(pending_calendar_event.get("summary") or ""),
-                start=str(pending_calendar_event.get("start") or ""),
-                end=str(pending_calendar_event.get("end") or ""),
-                description=str(pending_calendar_event.get("description") or ""),
-                location=str(pending_calendar_event.get("location") or ""),
-                attendees=list(pending_calendar_event.get("attendees") or []),
-                calendar_id=str(pending_calendar_event.get("calendar_id") or "primary"),
-                confirmed=True,
-                context_scope=context_scope,
-                evidence_artifacts=[
-                    dict(item) for item in list(pending_calendar_event.get("evidence_artifacts") or []) if isinstance(item, dict)
-                ],
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="calendar_event_confirmed"),
-            action="office_create_calendar_event_confirmed",
-            office_detail=payload,
-            pending_action={"control_mode": "office", "action": "create_calendar_event_confirmation", "status": "cleared"},
-            event_emitter=event_emitter,
-        )
-
-    if pending_reminder and _looks_like_cancel_reminder(message):
-        office_detail = {
-            "status": "cancelled",
-            "detail": "Pending office reminder was cancelled.",
-            "pending_action": pending_reminder,
-        }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(office_detail, mode="reminder_cancelled"),
-            action="office_create_reminder_cancelled",
-            office_detail=office_detail,
-            pending_action={"control_mode": "office", "action": "create_reminder_confirmation", "status": "cleared"},
-            event_emitter=event_emitter,
-        )
-
-    if pending_reminder and _looks_like_confirm_reminder(message, is_confirmation_only):
-        with trace_span("office_create_reminder", label="Office Create Reminder"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_CREATE_REMINDER",
-                    "message": f"Creating confirmed reminder {pending_reminder.get('title')}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.create_reminder,
-                title=str(pending_reminder.get("title") or ""),
-                due_at=str(pending_reminder.get("due_at") or ""),
-                priority=str(pending_reminder.get("priority") or "normal"),
-                source=str(pending_reminder.get("source") or "chat"),
-                confirmed=True,
-                context_scope=context_scope,
-                evidence_artifacts=[
-                    dict(item) for item in list(pending_reminder.get("evidence_artifacts") or []) if isinstance(item, dict)
-                ],
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="reminder_confirmed"),
-            action="office_create_reminder_confirmed",
-            office_detail=payload,
-            pending_action={"control_mode": "office", "action": "create_reminder_confirmation", "status": "cleared"},
-            event_emitter=event_emitter,
-        )
+    pending_result = await maybe_handle_pending_office_turn(
+        message=message,
+        session_id=session_id,
+        turn_note=turn_note,
+        history=history,
+        kb=kb,
+        memory_module=memory_module,
+        office_module=office_module,
+        context_scope=context_scope,
+        pending_send=pending_send,
+        pending_calendar_event=pending_calendar_event,
+        pending_reminder=pending_reminder,
+        is_confirmation_only=is_confirmation_only,
+        event_emitter=event_emitter,
+        looks_like_cancel_send=_looks_like_cancel_send,
+        looks_like_confirm_send=_looks_like_confirm_send,
+        looks_like_cancel_calendar_event=_looks_like_cancel_calendar_event,
+        looks_like_confirm_calendar_event=_looks_like_confirm_calendar_event,
+        looks_like_cancel_reminder=_looks_like_cancel_reminder,
+        looks_like_confirm_reminder=_looks_like_confirm_reminder,
+        office_result_content=_office_result_content,
+        finalize_office_turn=_finalize_office_turn,
+        invoke_office_skill_with_fallback=_invoke_office_skill_with_fallback,
+        execute_external_office_calendar_skill=_execute_external_office_calendar_skill,
+        execute_external_office_reminder_skill=_execute_external_office_reminder_skill,
+        allow_external_skill_repo=allow_external_skill_repo,
+    )
+    if pending_result is not None:
+        return pending_result
 
     latest_office_action = _latest_office_action(prior_turns)
-    if latest_office_action and _looks_like_followup_draft_reply(message):
-        selected = _select_office_item(latest_office_action, message, kind="email")
-        if selected is not None:
-            _, selected_item = selected
-            message_id = str(selected_item.get("id") or selected_item.get("message_id") or "").strip()
-            if message_id:
-                with trace_span("office_draft_reply", label="Office Draft Reply Follow-up"):
-                    emit_event(
-                        "progress",
-                        {
-                            "step": "OFFICE_DRAFT_REPLY",
-                            "message": f"Drafting office reply from previous context for message {message_id}.",
-                        },
-                    )
-                    payload = await asyncio.to_thread(
-                        office_module.draft_reply,
-                        message_id=message_id,
-                        instruction="",
-                        tone="professional",
-                        context_scope=context_scope,
-                        timeout_seconds=20,
-                    )
-                pending_action = None
-                if str(payload.get("status") or "") == "completed":
-                    draft = dict(payload.get("draft") or {})
-                    pending_action = {
-                        "control_mode": "office",
-                        "action": "send_email_confirmation",
-                        "status": "pending",
-                        "summary": f"Send drafted reply to {draft.get('recipient') or 'unknown recipient'}",
-                        "recipient": draft.get("recipient") or "",
-                        "subject": draft.get("subject") or "",
-                        "body_text": draft.get("body_text") or "",
-                        "thread_id": draft.get("thread_id") or "",
-                        "message_id": payload.get("message_id") or "",
-                        "cc": [],
-                        "bcc": [],
-                        "evidence_artifacts": [
-                            dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)
-                        ],
-                    }
-                payload = dict(payload)
-                payload["source_action"] = str(latest_office_action.get("workflow") or latest_office_action.get("action") or "")
-                payload["selected_item"] = selected_item
-                return _finalize_office_turn(
-                    history=history,
-                    kb=kb,
-                    memory_module=memory_module,
-                    message=message,
-                    session_id=session_id,
-                    turn_note=turn_note,
-                    content=_office_result_content(payload, mode="draft_reply"),
-                    action="office_draft_reply",
-                    office_detail=payload,
-                    pending_action=pending_action,
-                    event_emitter=event_emitter,
-                )
-
-    if latest_office_action and _looks_like_followup_detail(message):
-        selected = _select_office_item(latest_office_action, message)
-        if selected is not None:
-            selected_index, selected_item = selected
-            source_action = str(latest_office_action.get("workflow") or latest_office_action.get("action") or "")
-            payload = {
-                "status": "completed",
-                "source_action": source_action,
-                "selected_index": selected_index,
-                "selected_item": selected_item,
-                "detail": _format_office_item_detail(selected_item, index=selected_index, source_action=source_action),
-            }
-            return _finalize_office_turn(
-                history=history,
-                kb=kb,
-                memory_module=memory_module,
-                message=message,
-                session_id=session_id,
-                turn_note=turn_note,
-                content=_office_result_content(payload, mode="followup_detail"),
-                action="office_followup_detail",
-                office_detail=payload,
-                pending_action=None,
-                event_emitter=event_emitter,
-            )
-
-    create_calendar_request = _extract_create_calendar_request(message)
-    if create_calendar_request is not None:
-        with trace_span("office_create_calendar_event", label="Office Create Calendar Event"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_CREATE_CALENDAR_EVENT",
-                    "message": f"Preparing calendar event preview for {create_calendar_request['summary']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.create_calendar_event,
-                summary=str(create_calendar_request.get("summary") or ""),
-                start=str(create_calendar_request.get("start") or ""),
-                end=str(create_calendar_request.get("end") or ""),
-                description=str(create_calendar_request.get("description") or ""),
-                location=str(create_calendar_request.get("location") or ""),
-                attendees=list(create_calendar_request.get("attendees") or []),
-                calendar_id=str(create_calendar_request.get("calendar_id") or "primary"),
-                confirmed=False,
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        pending_action = None
-        if str(payload.get("status") or "") == "needs_confirmation":
-            pending_action = {
-                "control_mode": "office",
-                "action": "create_calendar_event_confirmation",
-                "status": "pending",
-                "summary": f"Create calendar event {payload.get('summary') or 'untitled event'}",
-                "calendar_id": payload.get("calendar_id") or "primary",
-                "event_summary": payload.get("summary") or "",
-                "summary": payload.get("summary") or "",
-                "start": payload.get("start") or "",
-                "end": payload.get("end") or "",
-                "description": payload.get("description") or "",
-                "location": payload.get("location") or "",
-                "attendees": payload.get("attendees") or [],
-                "evidence_artifacts": [dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)],
-            }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
+    route = resolve_office_route(
+        route_envelope=route_envelope,
+        office_route_from_envelope=_office_route_from_envelope,
+    )
+    if route is None and allow_route_replanning:
+        route = resolve_office_route_with_compat_fallback(
             message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="calendar_event_preview"),
-            action="office_create_calendar_event",
-            office_detail=payload,
-            pending_action=pending_action,
-            event_emitter=event_emitter,
+            route_envelope=route_envelope,
+            prior_turns=prior_turns,
+            pending_send=pending_send,
+            pending_calendar_event=pending_calendar_event,
+            pending_reminder=pending_reminder,
+            latest_office_action=latest_office_action,
+            is_confirmation_only=is_confirmation_only,
+            office_route_from_envelope=_office_route_from_envelope,
+            plan_office_route=plan_office_route,
+            looks_like_cancel_send=_looks_like_cancel_send,
+            looks_like_confirm_send=_looks_like_confirm_send,
+            looks_like_cancel_calendar_event=_looks_like_cancel_calendar_event,
+            looks_like_confirm_calendar_event=_looks_like_confirm_calendar_event,
+            looks_like_cancel_reminder=_looks_like_cancel_reminder,
+            looks_like_confirm_reminder=_looks_like_confirm_reminder,
+            looks_like_email_triage_request=_looks_like_email_triage_request,
+            looks_like_draft_reply_request=_looks_like_draft_reply_request,
+            normalize=_normalize,
+            looks_like_drive_summary_request=_looks_like_drive_summary_request,
+            looks_like_calendar_agenda_request=_looks_like_calendar_agenda_request,
+            looks_like_followup_draft_reply=_looks_like_followup_draft_reply,
+            looks_like_followup_detail=_looks_like_followup_detail,
+            extract_create_calendar_request=_extract_create_calendar_request,
+            extract_reminder_request=_extract_reminder_request,
+            looks_like_daily_brief_request=_looks_like_daily_brief_request,
+            extract_email_stats_request=_extract_email_stats_request,
+            extract_email_triage_request=_extract_email_triage_request,
+            extract_calendar_agenda_request=_extract_calendar_agenda_request,
+            extract_meeting_notes_request=_extract_meeting_notes_request,
+            extract_document_compose_request=_extract_document_compose_request,
+            extract_meeting_prep_request=_extract_meeting_prep_request,
+            extract_drive_summary_request=_extract_drive_summary_request,
+            extract_draft_reply_request=_extract_draft_reply_request,
+            extract_send_email_request=_extract_send_email_request,
+            extract_open_email_ui_request=_extract_open_email_ui_request,
+            extract_compose_email_ui_request=_extract_compose_email_ui_request,
         )
 
-    reminder_request = _extract_reminder_request(message)
-    if reminder_request is not None:
-        with trace_span("office_create_reminder", label="Office Create Reminder"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_CREATE_REMINDER",
-                    "message": f"Preparing reminder preview for {reminder_request['title']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.create_reminder,
-                title=str(reminder_request.get("title") or ""),
-                due_at=str(reminder_request.get("due_at") or ""),
-                priority=str(reminder_request.get("priority") or "normal"),
-                source=str(reminder_request.get("source") or "chat"),
-                confirmed=False,
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        pending_action = None
-        if str(payload.get("status") or "") == "needs_confirmation":
-            pending_action = {
-                "control_mode": "office",
-                "action": "create_reminder_confirmation",
-                "status": "pending",
-                "summary": f"Create reminder {payload.get('title') or 'untitled reminder'}",
-                "title": payload.get("title") or "",
-                "due_at": payload.get("due_at") or "",
-                "priority": payload.get("priority") or "normal",
-                "source": payload.get("source") or "chat",
-                "evidence_artifacts": [dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)],
-            }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="reminder_preview"),
-            action="office_create_reminder",
-            office_detail=payload,
-            pending_action=pending_action,
-            event_emitter=event_emitter,
-        )
+    if route is None:
+        return None
 
-    daily_brief_request = {} if _looks_like_daily_brief_request(message) else None
-    if daily_brief_request is not None:
-        with trace_span("office_daily_brief", label="Office Daily Brief"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_DAILY_BRIEF",
-                    "message": "Preparing office daily brief from chat request.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.daily_brief,
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="daily_brief"),
-            action="office_daily_brief",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
+    composite_result = await maybe_handle_office_composite_route(
+        route=route,
+        message=message,
+        session_id=session_id,
+        turn_note=turn_note,
+        history=history,
+        kb=kb,
+        memory_module=memory_module,
+        office_module=office_module,
+        latest_office_action=latest_office_action,
+        context_scope=context_scope,
+        allow_external_skill_repo=allow_external_skill_repo,
+        event_emitter=event_emitter,
+        trace_span=trace_span,
+        invoke_office_skill_with_fallback=_invoke_office_skill_with_fallback,
+        execute_external_office_mail_skill=_execute_external_office_mail_skill,
+        execute_external_office_calendar_skill=_execute_external_office_calendar_skill,
+        office_result_content=_office_result_content,
+        finalize_office_turn=_finalize_office_turn,
+    )
+    if composite_result is not None:
+        return composite_result
 
-    email_stats_request = _extract_email_stats_request(message)
-    if email_stats_request is not None:
-        with trace_span("office_email_stats_today", label="Office Email Stats Today"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_EMAIL_STATS",
-                    "message": f"Preparing office email stats for query {email_stats_request['query']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.email_stats_today,
-                query=str(email_stats_request.get("query") or ""),
-                max_results=int(email_stats_request.get("max_results") or 25),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="email_stats_today"),
-            action="office_email_stats_today",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
+    skill_result = await maybe_handle_office_skill_route(
+        route=route,
+        message=message,
+        session_id=session_id,
+        turn_note=turn_note,
+        history=history,
+        kb=kb,
+        memory_module=memory_module,
+        office_module=office_module,
+        context_scope=context_scope,
+        allow_external_skill_repo=allow_external_skill_repo,
+        event_emitter=event_emitter,
+        trace_span=trace_span,
+        invoke_office_skill_with_fallback=_invoke_office_skill_with_fallback,
+        execute_external_office_mail_skill=_execute_external_office_mail_skill,
+        execute_external_office_calendar_skill=_execute_external_office_calendar_skill,
+        execute_external_office_reminder_skill=_execute_external_office_reminder_skill,
+        execute_external_office_docs_skill=_execute_external_office_docs_skill,
+        office_result_content=_office_result_content,
+        finalize_office_turn=_finalize_office_turn,
+    )
+    if skill_result is not None:
+        return skill_result
 
-    email_triage_request = _extract_email_triage_request(message)
-    if email_triage_request is not None:
-        with trace_span("office_email_triage", label="Office Email Triage"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_EMAIL_TRIAGE",
-                    "message": f"Preparing office inbox triage for query {email_triage_request['query']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.email_triage,
-                query=str(email_triage_request.get("query") or ""),
-                max_results=int(email_triage_request.get("max_results") or 5),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="email_triage"),
-            action="office_email_triage",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
-
-    calendar_agenda_request = _extract_calendar_agenda_request(message)
-    if calendar_agenda_request is not None:
-        with trace_span("office_calendar_agenda", label="Office Calendar Agenda"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_CALENDAR_AGENDA",
-                    "message": "Preparing office calendar agenda from chat request.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.calendar_agenda,
-                calendar_id=str(calendar_agenda_request.get("calendar_id") or "primary"),
-                days_ahead=int(calendar_agenda_request.get("days_ahead") or 1),
-                max_results=int(calendar_agenda_request.get("max_results") or 5),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="calendar_agenda"),
-            action="office_calendar_agenda",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
-
-    meeting_notes_request = _extract_meeting_notes_request(message)
-    if meeting_notes_request is not None:
-        with trace_span("office_meeting_notes_summary", label="Office Meeting Notes Summary"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_MEETING_NOTES_SUMMARY",
-                    "message": f"Summarizing meeting notes for {meeting_notes_request['title']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.meeting_notes_summary,
-                title=str(meeting_notes_request.get("title") or ""),
-                transcript=str(meeting_notes_request.get("transcript") or ""),
-                source=str(meeting_notes_request.get("source") or "chat"),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="meeting_notes_summary"),
-            action="office_meeting_notes_summary",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
-
-    document_compose_request = _extract_document_compose_request(message)
-    if document_compose_request is not None:
-        with trace_span("office_compose_document", label="Office Compose Document"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_COMPOSE_DOCUMENT",
-                    "message": f"Composing document draft for {document_compose_request['title']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.compose_document,
-                title=str(document_compose_request.get("title") or ""),
-                brief=str(document_compose_request.get("brief") or ""),
-                document_type=str(document_compose_request.get("document_type") or "document"),
-                audience=str(document_compose_request.get("audience") or ""),
-                tone=str(document_compose_request.get("tone") or "professional"),
-                source=str(document_compose_request.get("source") or "chat"),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="compose_document"),
-            action="office_compose_document",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
-
-    meeting_prep_request = _extract_meeting_prep_request(message)
-    if meeting_prep_request is not None:
-        with trace_span("office_meeting_prep", label="Office Meeting Prep"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_MEETING_PREP",
-                    "message": "Preparing meeting prep from chat request.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.meeting_prep,
-                event_id=str(meeting_prep_request.get("event_id") or ""),
-                calendar_id=str(meeting_prep_request.get("calendar_id") or "primary"),
-                days_ahead=int(meeting_prep_request.get("days_ahead") or 7),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="meeting_prep"),
-            action="office_meeting_prep",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
-
-    drive_summary_request = _extract_drive_summary_request(message)
-    if drive_summary_request is not None:
-        with trace_span("office_drive_summary", label="Office Drive Summary"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_DRIVE_SUMMARY",
-                    "message": "Preparing report/document summary from chat request.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.drive_summary,
-                query=str(drive_summary_request.get("query") or ""),
-                page_size=int(drive_summary_request.get("page_size") or 5),
-                modified_within_days=int(drive_summary_request.get("modified_within_days") or 7),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="drive_summary"),
-            action="office_drive_summary",
-            office_detail=payload,
-            pending_action=None,
-            event_emitter=event_emitter,
-        )
-
-    draft_request = _extract_draft_reply_request(message)
-    if draft_request is not None:
-        with trace_span("office_draft_reply", label="Office Draft Reply"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_DRAFT_REPLY",
-                    "message": f"Drafting office reply for message {draft_request['message_id']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.draft_reply,
-                message_id=str(draft_request.get("message_id") or ""),
-                instruction=str(draft_request.get("instruction") or ""),
-                tone=str(draft_request.get("tone") or "professional"),
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        pending_action = None
-        if str(payload.get("status") or "") == "completed":
-            draft = dict(payload.get("draft") or {})
-            pending_action = {
-                "control_mode": "office",
-                "action": "send_email_confirmation",
-                "status": "pending",
-                "summary": f"Send drafted reply to {draft.get('recipient') or 'unknown recipient'}",
-                "recipient": draft.get("recipient") or "",
-                "subject": draft.get("subject") or "",
-                "body_text": draft.get("body_text") or "",
-                "thread_id": draft.get("thread_id") or "",
-                "message_id": payload.get("message_id") or "",
-                "cc": [],
-                "bcc": [],
-                "evidence_artifacts": [dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)],
-            }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="draft_reply"),
-            action="office_draft_reply",
-            office_detail=payload,
-            pending_action=pending_action,
-            event_emitter=event_emitter,
-        )
-
-    send_request = _extract_send_email_request(message)
-    if send_request is not None:
-        with trace_span("office_send_email", label="Office Send Email"):
-            emit_event(
-                "progress",
-                {
-                    "step": "OFFICE_SEND_EMAIL",
-                    "message": f"Preparing office email preview for {send_request['recipient']}.",
-                },
-            )
-            payload = await asyncio.to_thread(
-                office_module.send_email,
-                recipient=str(send_request.get("recipient") or ""),
-                subject=str(send_request.get("subject") or ""),
-                body_text=str(send_request.get("body_text") or ""),
-                confirmed=False,
-                context_scope=context_scope,
-                timeout_seconds=20,
-            )
-        pending_action = None
-        if str(payload.get("status") or "") == "needs_confirmation":
-            pending_action = {
-                "control_mode": "office",
-                "action": "send_email_confirmation",
-                "status": "pending",
-                "summary": f"Send email to {payload.get('recipient') or 'unknown recipient'}",
-                "recipient": payload.get("recipient") or "",
-                "subject": payload.get("subject") or "",
-                "body_text": send_request.get("body_text") or "",
-                "thread_id": payload.get("thread_id") or "",
-                "cc": payload.get("cc") or [],
-                "bcc": payload.get("bcc") or [],
-                "evidence_artifacts": [dict(item) for item in list(payload.get("artifacts") or []) if isinstance(item, dict)],
-            }
-        return _finalize_office_turn(
-            history=history,
-            kb=kb,
-            memory_module=memory_module,
-            message=message,
-            session_id=session_id,
-            turn_note=turn_note,
-            content=_office_result_content(payload, mode="send_preview"),
-            action="office_send_email",
-            office_detail=payload,
-            pending_action=pending_action,
-            event_emitter=event_emitter,
-        )
+    action_result = await maybe_handle_office_action_route(
+        route=route,
+        message=message,
+        session_id=session_id,
+        turn_note=turn_note,
+        history=history,
+        kb=kb,
+        memory_module=memory_module,
+        settings=settings,
+        office_module=office_module,
+        latest_office_action=latest_office_action,
+        context_scope=context_scope,
+        allow_external_skill_repo=allow_external_skill_repo,
+        event_emitter=event_emitter,
+        trace_span=trace_span,
+        execute_browser_open_url_async=execute_browser_open_url_async,
+        invoke_office_skill_with_fallback=_invoke_office_skill_with_fallback,
+        execute_external_office_mail_skill=_execute_external_office_mail_skill,
+        office_result_content=_office_result_content,
+        finalize_office_turn=_finalize_office_turn,
+        select_office_item=_select_office_item,
+        format_office_item_detail=_format_office_item_detail,
+    )
+    if action_result is not None:
+        return action_result
 
     return None

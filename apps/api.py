@@ -1,61 +1,49 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
+import re
+import secrets
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
-from pydantic import BaseModel
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from pydantic import BaseModel, Field, field_validator
 
-from ecosystem.channels import ChannelGatewayModule
-from ecosystem.evals import (
-    AutonomyOutcomeGradeRunner,
-    CapabilityMatrixRunner,
-    DesktopControlFlowRunner,
-    OfficeFlowRegressionRunner,
-    ProductReadinessRunner,
-    SoftwareInteractionBenchmarkRunner,
-    SoakProveOutRunner,
-    SoakRunner,
-    TranscriptGradeRunner,
-)
-from ecosystem.control_plane import ControlPlaneModule
-from ecosystem.connectors import ConnectorsModule
-from ecosystem.evolution import ResearchSelfEvolutionModule
-from ecosystem.execution import BrowserAutomationModule, ToolActionManager, ToolActionRequest
-from ecosystem.governance import PromotionGate
-from ecosystem.graph import GraphRuntimeMonitor
-from ecosystem.graph.repo_view import RepoGraphView
 from ecosystem.config import get_settings
-from ecosystem.memory.history import ChatHistory, chat_history_path
-from ecosystem.memory.knowledge import KnowledgeBase
+from ecosystem.domains.channels import ChannelGatewayModule
+from ecosystem.domains.connectors import ConnectorsModule
+from ecosystem.domains.memory import MemoryKnowledgeModule
+from ecosystem.domains.memory.history import ChatHistory, chat_history_path
+from ecosystem.domains.memory.knowledge import KnowledgeBase
+from ecosystem.domains.office import OfficeAssistantModule
+from ecosystem.domains.voice import VoicePipelineModule
+from ecosystem.evolution import ResearchSelfEvolutionModule
+from ecosystem.domains.desktop_control import BrowserAutomationModule, ToolActionManager, ToolActionRequest
+from ecosystem.governance_layer.policies import PromotionGate
+from ecosystem.governance_layer.tool_registry import ControlPlaneModule, ToolAdapterRegistry
+from ecosystem.intelligence.graph import GraphRuntimeMonitor, RepoGraphView, ScopeResolver
+from ecosystem.kernel.execution_handoff import build_execution_lab_module, execution_lab_runtime_snapshot
 from ecosystem.observability.events import read_recent_events
-from ecosystem.office import OfficeAssistantModule
+from ecosystem.runtime.autonomy_lifecycle import VerificationCheck
 from ecosystem.runtime.guardian import RuntimeWatchdog
 from ecosystem.runtime.ops_reporter import RuntimeOpsReporter
 from ecosystem.runtime.orchestrator import get_autonomy_controller, get_scheduler, run_turn
 from ecosystem.runtime.preflight import RuntimePreflightManager
-from ecosystem.runtime.autonomy_lifecycle import VerificationCheck
 from ecosystem.runtime.task_lifecycle import AutonomyTaskQueue
 from ecosystem.runtime.workflow_engine import AutonomyWorkflowEngine
-from ecosystem.registry import ToolAdapterRegistry
-from ecosystem.voice import VoicePipelineModule
+from ecosystem.skills import execute_service_tool, execute_service_tool_sync
 
-app = FastAPI(title="Autonomous AI Ecosystem API", version="1.0.0")
 
-capability_runner = CapabilityMatrixRunner()
-soak_runner = SoakRunner()
-soak_proveout_runner = SoakProveOutRunner()
-transcript_runner = TranscriptGradeRunner()
-autonomy_outcome_runner = AutonomyOutcomeGradeRunner()
-product_readiness_runner = ProductReadinessRunner()
-office_flow_regression_runner = OfficeFlowRegressionRunner()
-desktop_control_flow_runner = DesktopControlFlowRunner()
-software_interaction_runner = SoftwareInteractionBenchmarkRunner()
 promotion_gate = PromotionGate()
 autonomy_controller = get_autonomy_controller()
 autonomy_task_queue = AutonomyTaskQueue()
@@ -67,11 +55,13 @@ research_self_evolution_module = ResearchSelfEvolutionModule()
 control_plane_module = ControlPlaneModule()
 voice_pipeline_module = VoicePipelineModule()
 channel_gateway_module = ChannelGatewayModule(voice_pipeline=voice_pipeline_module)
+memory_knowledge_module = MemoryKnowledgeModule()
 tool_adapter_registry = ToolAdapterRegistry(connectors_module=connectors_module)
 tool_action_manager = ToolActionManager(
     browser_automation_module=browser_automation_module,
     connectors_module=connectors_module,
 )
+execution_lab_module = build_execution_lab_module(tool_manager=tool_action_manager)
 google_workspace_connectors = connectors_module.google_workspace
 preflight_manager = RuntimePreflightManager()
 ops_reporter = RuntimeOpsReporter()
@@ -84,14 +74,200 @@ graph_runtime_monitor = GraphRuntimeMonitor()
 DASHBOARD_HTML_PATH = Path(__file__).resolve().parent / "static" / "dashboard" / "index.html"
 REPO_GRAPH_HTML_PATH = Path(__file__).resolve().parent / "static" / "repo_graph" / "index.html"
 repo_graph_view = RepoGraphView()
+scope_resolver = ScopeResolver()
 
-@app.on_event("startup")
-async def startup_event():
-    import asyncio
+_logger = logging.getLogger(__name__)
+_CHAT_TASKS: dict[str, asyncio.Task] = {}
+
+_DEFAULT_CORS_ORIGINS = "http://localhost,http://127.0.0.1"
+_ALLOWED_CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("AUTOBOT_CORS_ORIGINS", _DEFAULT_CORS_ORIGINS).split(",")
+    if origin.strip()
+]
+_CORS_ORIGIN_REGEX = r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|(chrome-extension|moz-extension)://.*)$"
+_API_PUBLIC_PATHS = frozenset(
+    {
+        "/",
+        "/health",
+        "/openapi.json",
+    }
+)
+_API_PUBLIC_PREFIXES = (
+    "/docs",
+    "/redoc",
+)
+_API_WEBHOOK_PATHS = frozenset(
+    {
+        "/integrations/telegram/webhook",
+        "/integrations/zalo/webhook",
+    }
+)
+_BROWSER_EXTENSION_PREVIEW_PATHS = frozenset({"/browser-extension/session"})
+_SENSITIVE_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_SENSITIVE_RATE_LIMIT_MAX_REQUESTS = 5
+_sensitive_rate_limit_buckets: dict[str, deque] = defaultdict(deque)
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# --- Simple in-process sliding-window rate limiter (R11) ---
+_RATE_LIMIT_WINDOW_SECONDS = 60
+_RATE_LIMIT_MAX_REQUESTS = 30
+_rate_limit_buckets: dict[str, deque] = defaultdict(deque)
+
+
+def _check_rate_limit(client_key: str) -> bool:
+    """Return True if the request is allowed, False if rate-limited."""
+    now = time.monotonic()
+    bucket = _rate_limit_buckets[client_key]
+    cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+    while bucket and bucket[0] < cutoff:
+        bucket.popleft()
+    if len(bucket) >= _RATE_LIMIT_MAX_REQUESTS:
+        return False
+    bucket.append(now)
+    return True
+
+_VOICE_PIPELINE_RUNTIME_CAPABILITY = "voice_pipeline.runtime_snapshot"
+_VOICE_PIPELINE_WEBHOOK_CAPABILITY = "voice_pipeline.speech_to_text"
+_TELEGRAM_STATUS_CAPABILITY = "channel_gateway.telegram_status"
+_TELEGRAM_WEBHOOK_CAPABILITY = "channel_gateway.telegram_webhook"
+_ZALO_STATUS_CAPABILITY = "channel_gateway.zalo_status"
+_ZALO_WEBHOOK_CAPABILITY = "channel_gateway.zalo_webhook"
+
+
+class RepoGraphScopeRequest(BaseModel):
+    task_text: str
+    current_file: str | None = None
+    mode: str | None = None
+    max_initial_files: int = 6
+    max_scope_expansion: int = 3
+
+
+@asynccontextmanager
+async def _app_lifespan(_app: FastAPI):
+    settings = get_settings()
+    if not settings.execution_enabled:
+        _logger.warning(
+            "execution_enabled=false — tool execution is DISABLED. "
+            "Set execution_enabled=true in config/runtime.json to enable."
+        )
     scheduler = get_scheduler()
     autonomy_controller.recover_if_needed()
-    asyncio.create_task(scheduler.start_heartbeat())
-    asyncio.create_task(runtime_watchdog.start())
+    heartbeat_task = asyncio.create_task(scheduler.start_heartbeat())
+    watchdog_task = asyncio.create_task(runtime_watchdog.start())
+    warmup_task = asyncio.create_task(_background_model_warmup(settings))
+    try:
+        yield
+    finally:
+        for task in (heartbeat_task, watchdog_task, warmup_task):
+            task.cancel()
+        for task in (heartbeat_task, watchdog_task, warmup_task):
+            with suppress(asyncio.CancelledError):
+                await task
+
+
+async def _background_model_warmup(settings) -> None:
+    """Pre-load the primary LLM into VRAM shortly after startup.
+
+    Runs in the background so it does not block the API from accepting requests.
+    Uses a 5-second delay to let uvicorn finish its own startup first.
+    """
+    await asyncio.sleep(5)
+    from ecosystem.intelligence.llm_serving import LLMClient, get_model_roles  # local import to avoid early init
+    try:
+        client = LLMClient()
+        models = get_model_roles()
+        primary_model = models.get("chat") or models.get("intent") or ""
+        if primary_model:
+            _logger.info("Background warmup: loading model %s into VRAM …", primary_model)
+            success = await asyncio.to_thread(client.warmup_model, primary_model)
+            _logger.info("Background warmup complete: model=%s success=%s", primary_model, success)
+    except Exception as exc:  # noqa: BLE001
+        _logger.warning("Background warmup failed (non-fatal): %s", exc)
+
+
+app = FastAPI(
+    title="Autonomous AI Ecosystem API",
+    version="1.0.0",
+    lifespan=_app_lifespan,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_ALLOWED_CORS_ORIGINS,
+    allow_origin_regex=_CORS_ORIGIN_REGEX,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Forwarded-For", "Authorization", "X-API-Key"],
+)
+
+
+def _configured_api_key() -> str:
+    return str(os.getenv("AUTOBOT_API_KEY", "")).strip()
+
+
+def _path_is_public(path: str) -> bool:
+    if path in _API_PUBLIC_PATHS or path in _API_WEBHOOK_PATHS:
+        return True
+    return any(path.startswith(prefix) for prefix in _API_PUBLIC_PREFIXES)
+
+
+def _client_key_from_forwarded_for(x_forwarded_for: str | None) -> str:
+    client_key = str(x_forwarded_for or "local").split(",")[0].strip()
+    return client_key or "local"
+
+
+def _check_sensitive_rate_limit(client_key: str) -> bool:
+    now = time.monotonic()
+    bucket = _sensitive_rate_limit_buckets[client_key]
+    cutoff = now - _SENSITIVE_RATE_LIMIT_WINDOW_SECONDS
+    while bucket and bucket[0] < cutoff:
+        bucket.popleft()
+    if len(bucket) >= _SENSITIVE_RATE_LIMIT_MAX_REQUESTS:
+        return False
+    bucket.append(now)
+    return True
+
+
+def _validate_email_address(value: str) -> str:
+    email = str(value or "").strip()
+    if not _EMAIL_RE.match(email):
+        raise ValueError("Invalid email address format")
+    return email
+
+
+@app.middleware("http")
+async def _browser_extension_preflight_guard(request: Request, call_next):
+    origin = str(request.headers.get("Origin") or "").strip()
+    requested_method = str(request.headers.get("Access-Control-Request-Method") or "").strip().upper()
+    if (
+        request.method == "OPTIONS"
+        and request.url.path in _BROWSER_EXTENSION_PREVIEW_PATHS
+        and requested_method == "POST"
+        and origin.startswith(("chrome-extension://", "moz-extension://"))
+    ):
+        return Response(
+            status_code=200,
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "POST",
+                "Access-Control-Allow-Headers": "Content-Type, X-Forwarded-For, Authorization, X-API-Key",
+            },
+        )
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def _api_key_guard(request: Request, call_next):
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    if _path_is_public(request.url.path):
+        return await call_next(request)
+    configured_key = _configured_api_key()
+    if not configured_key:
+        return await call_next(request)
+    provided = request.headers.get("X-API-Key") or request.query_params.get("api_key")
+    if not provided or not secrets.compare_digest(str(provided), configured_key):
+        return JSONResponse({"error": "Unauthorized"}, status_code=401)
+    return await call_next(request)
 
 
 class AutonomyRunRequest(BaseModel):
@@ -181,23 +357,6 @@ class AutonomyWorkflowStepFailRequest(BaseModel):
     error: str | None = None
 
 
-class SoakRunRequest(BaseModel):
-    probe_count: int | None = None
-    interval_seconds: float | None = None
-
-
-class SoakProveOutRequest(BaseModel):
-    required_campaigns: int | None = None
-    required_hours: float | None = None
-    freshness_hours: int | None = None
-    max_non_pass_campaigns: int | None = None
-    max_gap_hours: float | None = None
-
-
-class ProductReadinessRequest(BaseModel):
-    target_mode: str = "prod"
-
-
 class ToolActionRequestModel(BaseModel):
     adapter_name: str
     action: str
@@ -275,14 +434,26 @@ class OfficeDraftReplyRequest(BaseModel):
 
 
 class OfficeSendEmailRequest(BaseModel):
-    recipient: str
-    subject: str
-    body_text: str
-    cc: list[str] | None = None
-    bcc: list[str] | None = None
-    thread_id: str | None = None
+    recipient: str = Field(max_length=254)
+    subject: str = Field(max_length=500)
+    body_text: str = Field(max_length=100_000)
+    cc: list[str] | None = Field(default=None, max_length=20)
+    bcc: list[str] | None = Field(default=None, max_length=20)
+    thread_id: str | None = Field(default=None, max_length=128)
     confirmed: bool | None = None
     timeout_seconds: int | None = None
+
+    @field_validator("recipient")
+    @classmethod
+    def _validate_recipient(cls, value: str) -> str:
+        return _validate_email_address(value)
+
+    @field_validator("cc", "bcc")
+    @classmethod
+    def _validate_recipients_list(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return [_validate_email_address(item) for item in value]
 
 
 class OfficeDailyBriefRequest(BaseModel):
@@ -298,18 +469,18 @@ class OfficeDailyBriefRequest(BaseModel):
 
 
 class BrowserExtensionSessionRequest(BaseModel):
-    session_id: str
-    browser_name: str | None = None
-    extension_version: str | None = None
+    session_id: str = Field(max_length=64)
+    browser_name: str | None = Field(default=None, max_length=64)
+    extension_version: str | None = Field(default=None, max_length=32)
     tab_id: int | None = None
     window_id: int | None = None
-    url: str
-    title: str | None = None
-    visible_text: str | None = None
-    elements: list[dict[str, Any]] | None = None
-    page_language: str | None = None
-    selection_text: str | None = None
-    user_agent: str | None = None
+    url: str = Field(max_length=2048)
+    title: str | None = Field(default=None, max_length=512)
+    visible_text: str | None = Field(default=None, max_length=50_000)
+    elements: list[dict[str, Any]] | None = Field(default=None, max_length=200)
+    page_language: str | None = Field(default=None, max_length=16)
+    selection_text: str | None = Field(default=None, max_length=10_000)
+    user_agent: str | None = Field(default=None, max_length=512)
 
 
 class BrowserExtensionCommandCompletionRequest(BaseModel):
@@ -327,8 +498,21 @@ class KnowledgeHitResponse(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str
-    session_id: str | None = None
+    message: str = Field(min_length=1, max_length=16_000)
+    session_id: str | None = Field(default=None, max_length=64)
+    chat_mode: str = Field(default="auto", max_length=16)
+
+    @field_validator("chat_mode")
+    @classmethod
+    def _validate_chat_mode(cls, value: str) -> str:
+        normalized = str(value or "auto").strip().lower()
+        if normalized not in {"auto", "chat", "actions"}:
+            raise ValueError("chat_mode must be one of: auto, chat, actions")
+        return normalized
+
+
+class ChatCancelRequest(BaseModel):
+    session_id: str | None = Field(default=None, max_length=64)
 
 
 class ChatHistoryItemResponse(BaseModel):
@@ -339,6 +523,16 @@ class ChatHistoryItemResponse(BaseModel):
 def _chat_history(session_id: str | None = None) -> ChatHistory:
     settings = get_settings()
     return ChatHistory(chat_history_path(settings.state_dir, session_id))
+
+
+def _chat_task_key(session_id: str | None) -> str:
+    return str(session_id or "").strip() or "default"
+
+
+def _chat_turn_timeout_seconds(settings) -> int:
+    base_timeout = max(int(getattr(settings, "ollama_generation_timeout", 30) or 30), 30)
+    # A full turn can include routing, retrieval, one or more model calls, and tool work.
+    return max(90, min(300, base_timeout * 3))
 
 
 def _read_json_file(path: Path) -> dict:
@@ -356,13 +550,239 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _google_workspace_callback_uri() -> str:
+    return "http://127.0.0.1:8002/connectors/google-workspace/oauth/callback"
+
+
+def _service_task_id(prefix: str) -> str:
+    return f"{prefix}-{uuid4().hex}"
+
+
+def _execute_service_tool_payload_sync(
+    *,
+    tool: str,
+    input: dict[str, Any],
+    task_prefix: str,
+) -> dict[str, Any] | None:
+    return execute_service_tool_sync(
+        tool=tool,
+        input=input,
+        context={"task_id": _service_task_id(task_prefix)},
+    )
+
+
+async def _execute_service_tool_payload(
+    *,
+    tool: str,
+    input: dict[str, Any],
+    task_prefix: str,
+) -> dict[str, Any] | None:
+    return await execute_service_tool(
+        tool=tool,
+        input=input,
+        context={"task_id": _service_task_id(task_prefix)},
+    )
+
+
+def _voice_skill_parameters() -> dict[str, Any]:
+    return {
+        "state_dir": str(voice_pipeline_module.state_dir),
+        "outputs_dir": str(voice_pipeline_module.outputs_dir),
+    }
+
+
+def _channel_skill_parameters() -> dict[str, Any]:
+    settings = get_settings()
+    return {
+        "state_dir": str(channel_gateway_module.state_dir),
+        "outputs_dir": str(settings.outputs_dir),
+    }
+
+
+def _voice_pipeline_snapshot() -> dict[str, Any]:
+    payload = _execute_service_tool_payload_sync(
+        tool=_VOICE_PIPELINE_RUNTIME_CAPABILITY,
+        input=_voice_skill_parameters(),
+        task_prefix="voice-runtime",
+    )
+    if payload is not None:
+        return payload
+    return voice_pipeline_module.snapshot()
+
+
+def _telegram_snapshot() -> dict[str, Any]:
+    payload = _execute_service_tool_payload_sync(
+        tool=_TELEGRAM_STATUS_CAPABILITY,
+        input=_channel_skill_parameters(),
+        task_prefix="telegram-status",
+    )
+    if payload is not None:
+        return payload
+    return channel_gateway_module.telegram_snapshot()
+
+
+def _zalo_snapshot() -> dict[str, Any]:
+    payload = _execute_service_tool_payload_sync(
+        tool=_ZALO_STATUS_CAPABILITY,
+        input=_channel_skill_parameters(),
+        task_prefix="zalo-status",
+    )
+    if payload is not None:
+        return payload
+    return channel_gateway_module.zalo_snapshot()
+
+
+def _channel_gateway_snapshot() -> dict[str, Any]:
+    telegram = _telegram_snapshot()
+    zalo = _zalo_snapshot()
+    voice_pipeline = _voice_pipeline_snapshot()
+    updated_at = (
+        str(telegram.get("updated_at") or zalo.get("updated_at") or "").strip()
+        or datetime.now(timezone.utc).isoformat()
+    )
+    status = "ready" if bool(telegram.get("available")) or bool(zalo.get("available")) else "planned"
+    if status != "ready" and (
+        str(telegram.get("status") or "") == "partial"
+        or str(zalo.get("status") or "") == "partial"
+    ):
+        status = "partial"
+    available = bool(telegram.get("available")) or bool(zalo.get("available"))
+    return {
+        "updated_at": updated_at,
+        "status": status,
+        "available": available,
+        "detail": (
+            f"telegram={telegram.get('status') or 'planned'} | zalo={zalo.get('status') or 'planned'} "
+            f"| auth={telegram.get('auth_status') or 'missing'}/{zalo.get('auth_status') or 'missing'} "
+            f"| voice={voice_pipeline.get('status') or 'planned'}"
+        ),
+        "counters": {
+            "telegram_allowed_chat_count": int((telegram.get("counters") or {}).get("allowed_chat_count") or 0),
+            "zalo_allowed_user_count": int((zalo.get("counters") or {}).get("allowed_user_count") or 0),
+            "voice_transcription_count": int((voice_pipeline.get("counters") or {}).get("transcription_count") or 0),
+        },
+        "telegram": telegram,
+        "zalo": zalo,
+        "voice_pipeline": voice_pipeline,
+    }
+
+
+def _raise_if_permission_denied(payload: dict[str, Any]) -> None:
+    failure_category = str(payload.get("failure_category") or "").strip()
+    detail = str(payload.get("detail") or "").strip()
+    if failure_category == "permission_denied" or "secret mismatch" in detail.lower():
+        raise HTTPException(status_code=403, detail=detail or "Webhook secret mismatch.")
+
+
+async def _execute_telegram_webhook_via_skill(
+    payload: dict[str, Any],
+    *,
+    provided_secret: str | None,
+) -> dict[str, Any] | None:
+    parameters = _channel_skill_parameters()
+    parameters.update(
+        {
+            "payload": payload,
+            "provided_secret": provided_secret,
+        }
+    )
+    return await _execute_service_tool_payload(
+        tool=_TELEGRAM_WEBHOOK_CAPABILITY,
+        input=parameters,
+        task_prefix="telegram-webhook",
+    )
+
+
+async def _execute_zalo_webhook_via_skill(
+    payload: dict[str, Any],
+    *,
+    provided_secret: str | None,
+) -> dict[str, Any] | None:
+    parameters = _channel_skill_parameters()
+    parameters.update(
+        {
+            "payload": payload,
+            "provided_secret": provided_secret,
+        }
+    )
+    return await _execute_service_tool_payload(
+        tool=_ZALO_WEBHOOK_CAPABILITY,
+        input=parameters,
+        task_prefix="zalo-webhook",
+    )
+
+
+def _parse_iso_datetime(value: str | None) -> datetime | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    normalized = raw.replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _is_chat_event(item: dict[str, Any], *, session_id: str | None = None) -> bool:
+    kind = str(item.get("kind") or "").strip().lower()
+    if kind not in {"progress", "turn_completed", "reasoning_escalation_scored", "error"}:
+        return False
+
+    payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+    step = str(item.get("step") or "").strip().upper()
+    event_session_id = str(payload.get("session_id") or "").strip() or None
+    requested_session_id = str(session_id or "").strip() or None
+    if requested_session_id is not None and event_session_id != requested_session_id:
+        return False
+
+    if step in {"ANALYSIS", "ACTION_ROUTER", "RECOVERY", "REASONING", "GATE", "SELF_MODEL", "DESKTOP_ACTION"}:
+        return True
+    if step.startswith("OFFICE_") or step.startswith("WEB_") or step.startswith("NAVIGATION_"):
+        return True
+    if kind == "reasoning_escalation_scored":
+        return True
+    if payload.get("action_surface") in {"office", "web", "desktop"}:
+        return True
+    if payload.get("turn_kind") in {"chat", "action", "execute"}:
+        return True
+    return False
+
+
+def _recent_chat_events(*, since: str | None = None, limit: int = 30, session_id: str | None = None) -> list[dict[str, Any]]:
+    since_dt = _parse_iso_datetime(since)
+    raw_items = read_recent_events(limit=max(limit * 4, 80))
+    filtered: list[dict[str, Any]] = []
+    for item in raw_items:
+        if not _is_chat_event(item, session_id=session_id):
+            continue
+        event_dt = _parse_iso_datetime(str(item.get("ts") or ""))
+        if since_dt is not None and event_dt is not None and event_dt < since_dt:
+            continue
+        normalized_item = dict(item)
+        payload = normalized_item.get("payload") if isinstance(normalized_item.get("payload"), dict) else {}
+        event_session_id = str(payload.get("session_id") or "").strip()
+        if event_session_id and not str(normalized_item.get("session_id") or "").strip():
+            normalized_item["session_id"] = event_session_id
+        filtered.append(normalized_item)
+    return filtered[-limit:]
+
+
 def _runtime_build_snapshot() -> dict[str, Any]:
     settings = get_settings()
     build_inputs = [
         ("apps/api.py", settings.root_dir / "apps" / "api.py"),
         ("ecosystem/runtime/orchestrator.py", settings.root_dir / "ecosystem" / "runtime" / "orchestrator.py"),
-        ("ecosystem/execution/software_tools.py", settings.root_dir / "ecosystem" / "execution" / "software_tools.py"),
-        ("ecosystem/memory/navigation.py", settings.root_dir / "ecosystem" / "memory" / "navigation.py"),
+        (
+            "ecosystem/domains/desktop_control/software_tools.py",
+            settings.root_dir / "ecosystem" / "domains" / "desktop_control" / "software_tools.py",
+        ),
+        (
+            "ecosystem/domains/memory/navigation.py",
+            settings.root_dir / "ecosystem" / "domains" / "memory" / "navigation.py",
+        ),
     ]
     digest = hashlib.sha1()
     source_files: list[dict[str, Any]] = []
@@ -475,6 +895,8 @@ def _runtime_debug_payload(*, include_window_probe: bool) -> dict[str, Any]:
     browser_automation = browser_automation_module.runtime_snapshot()
     connectors = connectors_module.runtime_snapshot()
     research_self_evolution = research_self_evolution_module.runtime_snapshot()
+    execution_lab = execution_lab_runtime_snapshot(execution_module=execution_lab_module)
+    memory_knowledge = memory_knowledge_module.runtime_snapshot()
     control_plane = control_plane_module.runtime_snapshot()
     broker = dict(browser_automation.get("gui_broker") or {})
     browser_extension = dict(browser_automation.get("browser_extension") or {})
@@ -512,6 +934,8 @@ def _runtime_debug_payload(*, include_window_probe: bool) -> dict[str, Any]:
         "browser_automation": browser_automation,
         "connectors": connectors,
         "research_self_evolution": research_self_evolution,
+        "execution_lab": execution_lab,
+        "memory_knowledge": memory_knowledge,
         "control_plane": control_plane,
         "gui_broker": gui_summary,
         "browser_extension": browser_extension,
@@ -527,79 +951,42 @@ def _runtime_debug_payload(*, include_window_probe: bool) -> dict[str, Any]:
 
 
 def _health_payload() -> dict[str, Any]:
-    payload = _runtime_debug_payload(include_window_probe=False)
+    settings = get_settings()
+    loaded_build = dict(LOADED_RUNTIME_BUILD)
+    runtime_service = _runtime_service_snapshot()
+    gui_broker = _read_json_file(settings.state_dir / "gui_broker" / "status.json")
+    browser_extension = _read_json_file(settings.state_dir / "browser_extension" / "health.json")
     return {
         "status": "ok",
         "service": "runtime_api",
-        "build_id": payload["api"]["build_id"],
-        "api_pid": payload["api"]["pid"],
+        "build_id": loaded_build.get("build_id"),
+        "api_pid": os.getpid(),
         "runtime_service": {
-            "status": payload["runtime_service"].get("status"),
-            "supervisor_pid": payload["runtime_service"].get("supervisor_pid"),
-            "port": payload["runtime_service"].get("port"),
-            "updated_at": payload["runtime_service"].get("updated_at"),
+            "status": runtime_service.get("status"),
+            "supervisor_pid": runtime_service.get("supervisor_pid"),
+            "port": runtime_service.get("port"),
+            "updated_at": runtime_service.get("updated_at"),
         },
         "gui_broker": {
-            "status": payload["gui_broker"].get("status"),
-            "available": payload["gui_broker"].get("available"),
-            "pid": payload["gui_broker"].get("pid"),
-            "session_name": payload["gui_broker"].get("session_name"),
-            "desktop_session_attached": payload["gui_broker"].get("desktop_session_attached"),
-            "updated_at": payload["gui_broker"].get("updated_at"),
+            "status": gui_broker.get("status"),
+            "available": gui_broker.get("available"),
+            "pid": gui_broker.get("pid"),
+            "session_name": gui_broker.get("session_name"),
+            "desktop_session_attached": bool(gui_broker.get("attached_to_active_session"))
+            and bool(gui_broker.get("available")),
+            "updated_at": gui_broker.get("updated_at"),
         },
         "browser_extension": {
-            "status": payload["browser_extension"].get("status"),
-            "available": payload["browser_extension"].get("available"),
-            "updated_at": payload["browser_extension"].get("updated_at"),
+            "status": browser_extension.get("status"),
+            "available": browser_extension.get("available"),
+            "updated_at": browser_extension.get("updated_at"),
         },
-    }
-
-
-def _dashboard_lab_payload() -> dict:
-    settings = get_settings()
-    preflight = preflight_manager.run()
-    watchdog = runtime_watchdog.snapshot()
-    reports = ops_reporter.snapshot()
-    canary = promotion_gate.snapshot_canary()
-    autonomy = autonomy_controller.snapshot()
-    lifecycle = _read_json_file(settings.state_dir / "latest_autonomy_lifecycle.json")
-    product_readiness = product_readiness_runner.snapshot()
-    trace_snapshot = graph_runtime_monitor.snapshot()
-    lab_runtime = _read_json_file(settings.state_dir / "lab_runtime.json")
-    recent_traces = []
-    for item in trace_snapshot.get("recent_traces", [])[:5]:
-        recent_traces.append(
-            {
-                "trace_id": item.get("trace_id"),
-                "flow_id": item.get("flow_id"),
-                "flow_label": item.get("flow_label"),
-                "status": item.get("status"),
-                "updated_at": item.get("updated_at"),
-                "last_message": item.get("last_message"),
-                "root_cause": item.get("root_cause"),
-            }
-        )
-    return {
-        "generated_at": preflight.get("updated_at"),
-        "preflight": preflight,
-        "watchdog": watchdog,
-        "reports": reports,
-        "canary": canary,
-        "autonomy": autonomy,
-        "autonomy_lifecycle": lifecycle,
-        "product_readiness": product_readiness,
-        "lab_runtime": lab_runtime,
-        "traces": {
-            "active_trace_id": trace_snapshot.get("active_trace_id"),
-            "recent": recent_traces,
-        },
-        "events": read_recent_events(limit=24),
     }
 
 
 @app.get("/health")
 async def health() -> dict:
-    return _health_payload()
+    return await asyncio.to_thread(_health_payload)
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
@@ -609,11 +996,6 @@ async def dashboard() -> FileResponse:
     if not DASHBOARD_HTML_PATH.exists():
         raise HTTPException(status_code=404, detail="Dashboard UI is not available.")
     return FileResponse(DASHBOARD_HTML_PATH)
-
-
-@app.get("/dashboard/api/lab")
-async def dashboard_lab() -> dict:
-    return _dashboard_lab_payload()
 
 
 @app.get("/repo-graph", response_class=HTMLResponse)
@@ -628,6 +1010,18 @@ async def repo_graph() -> FileResponse:
 @app.get("/repo-graph/data")
 async def repo_graph_data() -> dict:
     return await asyncio.to_thread(repo_graph_view.build_payload)
+
+
+@app.post("/repo-graph/resolve-scope")
+async def repo_graph_resolve_scope(request: RepoGraphScopeRequest) -> dict:
+    return await asyncio.to_thread(
+        scope_resolver.resolve_scope,
+        task_text=request.task_text,
+        current_file=request.current_file,
+        mode=request.mode,
+        max_initial_files=request.max_initial_files,
+        max_scope_expansion=request.max_scope_expansion,
+    )
 
 
 @app.get("/traces/live")
@@ -870,7 +1264,10 @@ async def autonomy_workflows_fail_step(
 
 
 @app.post("/autonomy/run")
-async def autonomy_run(payload: AutonomyRunRequest) -> dict:
+async def autonomy_run(payload: AutonomyRunRequest, x_forwarded_for: str | None = Header(None)) -> dict:
+    client_key = _client_key_from_forwarded_for(x_forwarded_for)
+    if not _check_sensitive_rate_limit(client_key):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for autonomy operations.")
     return await autonomy_controller.trigger(
         goals=payload.goals,
         allow_promotion=payload.allow_promotion,
@@ -913,74 +1310,6 @@ async def runtime_reports_run() -> dict:
     import asyncio
 
     return await asyncio.to_thread(ops_reporter.tick, force_daily=True, force_weekly=True)
-
-
-@app.get("/evals/capability/latest")
-async def evals_capability_latest() -> dict:
-    return capability_runner.snapshot()
-
-
-@app.post("/evals/capability/run")
-async def evals_capability_run() -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(capability_runner.run_default)
-
-
-@app.get("/evals/transcript/latest")
-async def evals_transcript_latest() -> dict:
-    return transcript_runner.snapshot()
-
-
-@app.post("/evals/transcript/run")
-async def evals_transcript_run() -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(transcript_runner.run)
-
-
-@app.get("/evals/autonomy-outcome/latest")
-async def evals_autonomy_outcome_latest() -> dict:
-    return autonomy_outcome_runner.snapshot()
-
-
-@app.post("/evals/autonomy-outcome/run")
-async def evals_autonomy_outcome_run() -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(autonomy_outcome_runner.run)
-
-
-@app.get("/evals/product-readiness/latest")
-async def evals_product_readiness_latest() -> dict:
-    return product_readiness_runner.snapshot()
-
-
-@app.post("/evals/product-readiness/run")
-async def evals_product_readiness_run(payload: ProductReadinessRequest) -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(product_readiness_runner.run, target_mode=payload.target_mode)
-
-
-@app.get("/evals/office-flow-regression/latest")
-async def evals_office_flow_regression_latest() -> dict:
-    return office_flow_regression_runner.snapshot()
-
-
-@app.post("/evals/office-flow-regression/run")
-async def evals_office_flow_regression_run() -> dict:
-    return await asyncio.to_thread(office_flow_regression_runner.run)
-
-
-@app.get("/evals/desktop-control-flow/latest")
-async def evals_desktop_control_flow_latest() -> dict:
-    return desktop_control_flow_runner.snapshot()
-
-
-@app.post("/evals/desktop-control-flow/run")
-async def evals_desktop_control_flow_run() -> dict:
-    return await asyncio.to_thread(desktop_control_flow_runner.run)
 
 
 @app.get("/tools/registry")
@@ -1030,6 +1359,16 @@ async def tools_research_self_evolution() -> dict:
     return research_self_evolution_module.runtime_snapshot()
 
 
+@app.get("/tools/execution-lab")
+async def tools_execution_lab() -> dict:
+    return execution_lab_runtime_snapshot(execution_module=execution_lab_module)
+
+
+@app.get("/tools/memory-knowledge")
+async def tools_memory_knowledge() -> dict:
+    return memory_knowledge_module.runtime_snapshot()
+
+
 @app.get("/tools/control-plane")
 async def tools_control_plane() -> dict:
     return control_plane_module.runtime_snapshot()
@@ -1037,12 +1376,12 @@ async def tools_control_plane() -> dict:
 
 @app.get("/tools/channel-gateway")
 async def tools_channel_gateway() -> dict:
-    return channel_gateway_module.runtime_snapshot()
+    return _channel_gateway_snapshot()
 
 
 @app.get("/tools/voice-pipeline")
 async def tools_voice_pipeline() -> dict:
-    return voice_pipeline_module.snapshot()
+    return _voice_pipeline_snapshot()
 
 
 @app.get("/tools/office-assistant")
@@ -1069,7 +1408,7 @@ async def connectors_google_workspace_oauth_start(
         return await asyncio.to_thread(
             connectors_module.google_workspace_start_oauth,
             connector_name,
-            redirect_uri=payload.redirect_uri,
+            redirect_uri=str(payload.redirect_uri or "").strip() or _google_workspace_callback_uri(),
         )
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1091,6 +1430,59 @@ async def connectors_google_workspace_oauth_exchange(
         )
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/connectors/google-workspace/oauth/callback")
+async def connectors_google_workspace_oauth_callback(
+    code: str = Query(..., min_length=1),
+    state: str = Query(..., min_length=1),
+    error: str | None = Query(None),
+    error_description: str | None = Query(None),
+):
+    if str(error or "").strip():
+        message = str(error_description or error or "OAuth authorization was denied.").strip()
+        return HTMLResponse(
+            content=(
+                "<!DOCTYPE html><html><head><meta charset='utf-8'><title>OAuth Failed</title></head>"
+                f"<body style=\"font-family:Segoe UI,sans-serif;background:#111;color:#f4f1ea;padding:32px;\">"
+                f"<h1 style=\"margin:0 0 12px;font-size:20px;\">Google OAuth failed</h1>"
+                f"<p style=\"margin:0;color:#c9c3b8;\">{message}</p>"
+                "</body></html>"
+            ),
+            status_code=400,
+        )
+    session = await asyncio.to_thread(connectors_module.google_workspace_oauth_session, state)
+    connector_name = str(session.get("connector_name") or "").strip()
+    redirect_uri = str(session.get("redirect_uri") or "").strip() or None
+    if not connector_name:
+        raise HTTPException(status_code=400, detail="OAuth session state is missing or expired.")
+    try:
+        payload = await asyncio.to_thread(
+            connectors_module.google_workspace_exchange_oauth_code,
+            connector_name,
+            code=code,
+            state=state,
+            redirect_uri=redirect_uri,
+            timeout_seconds=30,
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    token_paths = "<br>".join(
+        str(path)
+        for path in list(payload.get("token_paths") or [payload.get("token_path")])
+        if str(path or "").strip()
+    )
+    return HTMLResponse(
+        content=(
+            "<!DOCTYPE html><html><head><meta charset='utf-8'><title>OAuth Complete</title></head>"
+            "<body style=\"font-family:Segoe UI,sans-serif;background:#111;color:#f4f1ea;padding:32px;\">"
+            "<h1 style=\"margin:0 0 12px;font-size:20px;\">Google OAuth completed</h1>"
+            f"<p style=\"margin:0 0 10px;color:#c9c3b8;\">Connector: {payload.get('connector') or connector_name}</p>"
+            f"<p style=\"margin:0;color:#c9c3b8;\">Token paths:<br>{token_paths}</p>"
+            "</body></html>"
+        ),
+        status_code=200,
+    )
 
 
 @app.post("/office/email-triage")
@@ -1176,7 +1568,10 @@ async def office_draft_reply(payload: OfficeDraftReplyRequest) -> dict:
 
 
 @app.post("/office/send-email")
-async def office_send_email(payload: OfficeSendEmailRequest) -> dict:
+async def office_send_email(payload: OfficeSendEmailRequest, x_forwarded_for: str | None = Header(None)) -> dict:
+    client_key = _client_key_from_forwarded_for(x_forwarded_for)
+    if not _check_sensitive_rate_limit(client_key):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for sensitive office operations.")
     return await asyncio.to_thread(
         office_assistant_module.send_email,
         recipient=str(payload.recipient or ""),
@@ -1207,7 +1602,10 @@ async def office_daily_brief(payload: OfficeDailyBriefRequest) -> dict:
 
 
 @app.post("/tools/execute")
-async def tools_execute(payload: ToolActionRequestModel) -> dict:
+async def tools_execute(payload: ToolActionRequestModel, x_forwarded_for: str | None = Header(None)) -> dict:
+    client_key = _client_key_from_forwarded_for(x_forwarded_for)
+    if not _check_sensitive_rate_limit(client_key):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for tool execution.")
     return await asyncio.to_thread(
         tool_action_manager.execute,
         ToolActionRequest(
@@ -1219,6 +1617,7 @@ async def tools_execute(payload: ToolActionRequestModel) -> dict:
             confirmed=payload.confirmed,
             confirmation_token=payload.confirmation_token,
             timeout_seconds=payload.timeout_seconds,
+            policy_approved=False,  # never trust client; only server-side code may set this
         ),
     )
 
@@ -1274,53 +1673,6 @@ async def browser_extension_commands_complete(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@app.get("/evals/soak/latest")
-async def evals_soak_latest() -> dict:
-    return soak_runner.snapshot()
-
-
-@app.post("/evals/soak/run")
-async def evals_soak_run(payload: SoakRunRequest) -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(
-        soak_runner.run,
-        probe_count=payload.probe_count,
-        interval_seconds=payload.interval_seconds,
-    )
-
-
-@app.get("/evals/soak-proveout/latest")
-async def evals_soak_proveout_latest() -> dict:
-    return soak_proveout_runner.snapshot()
-
-
-@app.post("/evals/soak-proveout/run")
-async def evals_soak_proveout_run(payload: SoakProveOutRequest) -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(
-        soak_proveout_runner.run,
-        required_campaigns=payload.required_campaigns,
-        required_hours=payload.required_hours,
-        freshness_hours=payload.freshness_hours,
-        max_non_pass_campaigns=payload.max_non_pass_campaigns,
-        max_gap_hours=payload.max_gap_hours,
-    )
-
-
-@app.get("/evals/software-interaction/latest")
-async def evals_software_interaction_latest() -> dict:
-    return software_interaction_runner.snapshot()
-
-
-@app.post("/evals/software-interaction/run")
-async def evals_software_interaction_run() -> dict:
-    import asyncio
-
-    return await asyncio.to_thread(software_interaction_runner.run)
-
-
 @app.get("/governance/canary")
 async def governance_canary() -> dict:
     return dict(control_plane_module.governance_snapshot().get("canary") or {})
@@ -1328,7 +1680,7 @@ async def governance_canary() -> dict:
 
 @app.get("/integrations/telegram/health")
 async def integrations_telegram_health() -> dict:
-    return channel_gateway_module.telegram_snapshot()
+    return _telegram_snapshot()
 
 
 @app.post("/integrations/telegram/webhook")
@@ -1336,6 +1688,13 @@ async def integrations_telegram_webhook(
     payload: dict[str, Any],
     x_telegram_bot_api_secret_token: str | None = Header(None, alias="X-Telegram-Bot-Api-Secret-Token"),
 ) -> dict:
+    skill_payload = await _execute_telegram_webhook_via_skill(
+        payload,
+        provided_secret=x_telegram_bot_api_secret_token,
+    )
+    if skill_payload is not None:
+        _raise_if_permission_denied(skill_payload)
+        return skill_payload
     telegram = channel_gateway_module.telegram
     if not telegram.verify_webhook_secret(x_telegram_bot_api_secret_token):
         raise HTTPException(status_code=403, detail="Telegram webhook secret mismatch.")
@@ -1344,7 +1703,7 @@ async def integrations_telegram_webhook(
 
 @app.get("/integrations/zalo/health")
 async def integrations_zalo_health() -> dict:
-    return channel_gateway_module.zalo_snapshot()
+    return _zalo_snapshot()
 
 
 @app.post("/integrations/zalo/webhook")
@@ -1352,6 +1711,13 @@ async def integrations_zalo_webhook(
     payload: dict[str, Any],
     x_zalo_webhook_secret: str | None = Header(None, alias="X-Zalo-Webhook-Secret"),
 ) -> dict:
+    skill_payload = await _execute_zalo_webhook_via_skill(
+        payload,
+        provided_secret=x_zalo_webhook_secret,
+    )
+    if skill_payload is not None:
+        _raise_if_permission_denied(skill_payload)
+        return skill_payload
     zalo = channel_gateway_module.zalo
     if not zalo.verify_webhook_secret(x_zalo_webhook_secret):
         raise HTTPException(status_code=403, detail="Zalo webhook secret mismatch.")
@@ -1360,18 +1726,29 @@ async def integrations_zalo_webhook(
 
 
 @app.post("/chat")
-async def chat(payload: ChatRequest) -> dict:
+async def chat(payload: ChatRequest, x_forwarded_for: str | None = Header(None)) -> dict:
+    client_key = str(x_forwarded_for or "local").split(",")[0].strip()
+    if not _check_rate_limit(client_key):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Max 30 requests per minute.")
     message = str(payload.message or "").strip()
     if not message:
         raise HTTPException(status_code=400, detail="Message must not be empty.")
     settings = get_settings()
-    chat_timeout_seconds = min(max(int(settings.ollama_generation_timeout), 30), 90)
+    chat_timeout_seconds = _chat_turn_timeout_seconds(settings)
+    session_id = str(payload.session_id or "").strip() or None
+    chat_mode = str(payload.chat_mode or "auto").strip().lower()
+    task_key = _chat_task_key(session_id)
+    existing_task = _CHAT_TASKS.get(task_key)
+    if existing_task is not None and not existing_task.done():
+        raise HTTPException(status_code=409, detail="A chat turn is already running for this session.")
+    task = asyncio.create_task(run_turn(message, session_id=session_id, chat_mode=chat_mode))
+    _CHAT_TASKS[task_key] = task
     try:
-        session_id = str(payload.session_id or "").strip() or None
-        if session_id:
-            return await asyncio.wait_for(run_turn(message, session_id=session_id), timeout=chat_timeout_seconds)
-        return await asyncio.wait_for(run_turn(message), timeout=chat_timeout_seconds)
+        return await asyncio.wait_for(task, timeout=chat_timeout_seconds)
+    except asyncio.CancelledError as exc:
+        raise HTTPException(status_code=499, detail="Chat turn was cancelled.") from exc
     except TimeoutError as exc:
+        task.cancel()
         raise HTTPException(
             status_code=504,
             detail=(
@@ -1379,6 +1756,32 @@ async def chat(payload: ChatRequest) -> dict:
                 "Hay thu lai voi cau hoi gon hon hoac doi model local on dinh hon."
             ),
         ) from exc
+    finally:
+        if _CHAT_TASKS.get(task_key) is task:
+            _CHAT_TASKS.pop(task_key, None)
+
+
+@app.post("/chat/cancel")
+async def chat_cancel(payload: ChatCancelRequest) -> dict[str, Any]:
+    task_key = _chat_task_key(payload.session_id)
+    task = _CHAT_TASKS.get(task_key)
+    if task is None or task.done():
+        return {"status": "idle", "session_id": task_key, "cancelled": False}
+    task.cancel()
+    return {"status": "cancelling", "session_id": task_key, "cancelled": True}
+
+
+@app.get("/chat/events")
+async def chat_events(
+    since: str | None = Query(None),
+    limit: int = Query(30, ge=1, le=100),
+    session_id: str | None = Query(None),
+) -> dict[str, Any]:
+    items = _recent_chat_events(since=since, limit=limit, session_id=session_id)
+    return {
+        "generated_at": _utc_now(),
+        "items": items,
+    }
 
 
 @app.get("/chat/history", response_model=list[ChatHistoryItemResponse])

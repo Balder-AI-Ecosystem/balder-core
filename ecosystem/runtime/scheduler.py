@@ -1,6 +1,6 @@
 import asyncio
 from datetime import datetime, timedelta
-from ecosystem.llm.client import LLMClient
+from ecosystem.intelligence.llm_serving import LLMClient
 from ecosystem.observability.events import emit_event
 from ecosystem.config import get_settings
 
@@ -24,7 +24,7 @@ class EvolutionScheduler:
             await asyncio.sleep(60) # Check every minute
             
             idle_time = datetime.now() - self.last_activity
-            if idle_time > self.idle_threshold and not self.is_running:
+            if idle_time > self.idle_threshold and not self.is_running and self.settings.autonomy_enabled:
                 await self.trigger_evolution()
 
     async def trigger_evolution(self):

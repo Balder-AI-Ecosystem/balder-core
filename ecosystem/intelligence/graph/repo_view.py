@@ -5,15 +5,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from ecosystem.channels import ChannelGatewayModule
 from ecosystem.config import get_settings
-from ecosystem.connectors import ConnectorsModule
-from ecosystem.control_plane import ControlPlaneModule
+from ecosystem.domains.connectors import ConnectorsModule
+from ecosystem.governance_layer.tool_registry import ControlPlaneModule
 from ecosystem.contracts import ModuleManifest
 from ecosystem.evolution import ResearchSelfEvolutionModule
-from ecosystem.execution import BrowserAutomationModule, ExecutionLabModule
-from ecosystem.memory import MemoryKnowledgeModule
-from ecosystem.office import OfficeAssistantModule
+from ecosystem.domains.desktop_control import BrowserAutomationModule
+from ecosystem.kernel.execution_handoff import execution_lab_module_manifest
+from .ecosystem_taxonomy import ECOSYSTEM_LAYERS, taxonomy_for_module
+from ecosystem.domains.memory import MemoryKnowledgeModule
+from ecosystem.domains.office import OfficeAssistantModule
 
 
 COUNTABLE_EXTENSIONS = {
@@ -65,7 +66,7 @@ DEFAULT_MODULE_SPECS = (
         category="product",
         status="active",
         description="Current product surface for office workflows over chat and voice.",
-        paths=("ecosystem/office", "docs/modules/office-assistant"),
+        paths=("ecosystem/domains/office", "docs/modules/office-assistant"),
         capability_seed=(
             "office_assistant.email_triage",
             "office_assistant.draft_reply",
@@ -79,7 +80,7 @@ DEFAULT_MODULE_SPECS = (
         category="channels",
         status="active",
         description="Telegram and future Zalo transport boundary.",
-        paths=("ecosystem/channels", "docs/modules/channel-gateway"),
+        paths=("ecosystem/domains/channels", "docs/modules/channel-gateway"),
     ),
     ModuleSpec(
         module_id="orchestrator_kernel",
@@ -96,12 +97,37 @@ DEFAULT_MODULE_SPECS = (
         ),
     ),
     ModuleSpec(
+        module_id="cognition_router",
+        label="Cognition Router",
+        category="core",
+        status="active",
+        description="Intent analysis, query classification, and cognitive routing support.",
+        paths=("ecosystem/kernel/intent", "ecosystem/kernel/context"),
+        capability_seed=(
+            "cognition_router.intent_analysis",
+            "cognition_router.query_classification",
+        ),
+    ),
+    ModuleSpec(
         module_id="memory_knowledge",
         label="Memory Knowledge",
         category="knowledge",
         status="active",
         description="History, retrieval, grounding, and navigation memory.",
-        paths=("ecosystem/memory", "docs/modules/memory-knowledge"),
+        paths=("ecosystem/domains/memory", "docs/modules/memory-knowledge"),
+    ),
+    ModuleSpec(
+        module_id="llm_serving",
+        label="LLM Serving",
+        category="core",
+        status="active",
+        description="Model client, role mapping, serving policy, and model runtime configuration.",
+        paths=("ecosystem/intelligence/llm_serving",),
+        capability_seed=(
+            "llm_serving.model_roles",
+            "llm_serving.generation_client",
+            "llm_serving.serving_policy",
+        ),
     ),
     ModuleSpec(
         module_id="connectors",
@@ -109,7 +135,7 @@ DEFAULT_MODULE_SPECS = (
         category="connectors",
         status="active",
         description="Google Workspace connectors and office system reads/writes.",
-        paths=("ecosystem/connectors",),
+        paths=("ecosystem/domains/connectors",),
     ),
     ModuleSpec(
         module_id="voice_pipeline",
@@ -117,11 +143,23 @@ DEFAULT_MODULE_SPECS = (
         category="voice",
         status="active",
         description="Speech-to-text, text-to-speech, and transcript persistence for note flows.",
-        paths=("ecosystem/voice",),
+        paths=("ecosystem/domains/voice",),
         capability_seed=(
             "voice_pipeline.speech_to_text",
             "voice_pipeline.text_to_speech",
             "voice_pipeline.transcript_memory",
+        ),
+    ),
+    ModuleSpec(
+        module_id="contracts_config",
+        label="Contracts Config",
+        category="core",
+        status="active",
+        description="Kernel contracts, module manifests, typed execution contexts, and runtime configuration.",
+        paths=("ecosystem/contracts", "ecosystem/config", "config"),
+        capability_seed=(
+            "contracts_config.module_manifest",
+            "contracts_config.runtime_settings",
         ),
     ),
     ModuleSpec(
@@ -130,7 +168,7 @@ DEFAULT_MODULE_SPECS = (
         category="graph",
         status="support",
         description="Flow schema, trace monitor, and repo topology view support.",
-        paths=("ecosystem/graph",),
+        paths=("ecosystem/intelligence/graph",),
         capability_seed=(
             "graph_runtime.flow_schema",
             "graph_runtime.trace_monitor",
@@ -143,7 +181,13 @@ DEFAULT_MODULE_SPECS = (
         category="ops",
         status="support",
         description="Regression packs, benchmark runners, and trace-facing observability support.",
-        paths=("ecosystem/observability", "ecosystem/evals", "docs/modules/observability-evals"),
+        paths=(
+            "ecosystem/observability",
+            "ecosystem/evaluation_layer/regression",
+            "ecosystem/evaluation_layer/benchmarks",
+            "ecosystem/evaluation_layer/readiness",
+            "docs/modules/observability-evals",
+        ),
         capability_seed=(
             "observability_evals.event_logs",
             "observability_evals.regression_pack",
@@ -156,7 +200,48 @@ DEFAULT_MODULE_SPECS = (
         category="ops",
         status="support",
         description="Serving policy, governance, config, and self-model visibility.",
-        paths=("ecosystem/control_plane", "ecosystem/registry"),
+        paths=("ecosystem/governance_layer/tool_registry", "ecosystem/governance_layer/policies"),
+        capability_seed=(
+            "control_plane.policy_gate",
+            "control_plane.tool_registry",
+            "control_plane.promotion_governance",
+        ),
+    ),
+    ModuleSpec(
+        module_id="self_model",
+        label="Self Model",
+        category="core",
+        status="active",
+        description="System inventory, self-profile, and self-query routing for JARVIS introspection.",
+        paths=("ecosystem/intelligence/self_model",),
+        capability_seed=(
+            "self_model.profile_builder",
+            "self_model.inventory",
+            "self_model.query_router",
+        ),
+    ),
+    ModuleSpec(
+        module_id="seaf_agents",
+        label="SEAF Agents",
+        category="research",
+        status="support",
+        description="Scientist, coder, critic, judge, reviewer, and failure analyzer agent roles.",
+        paths=("ecosystem/intelligence/agents",),
+        capability_seed=(
+            "seaf_agents.scientist",
+            "seaf_agents.coder",
+            "seaf_agents.critic",
+            "seaf_agents.judge",
+        ),
+    ),
+    ModuleSpec(
+        module_id="hardware_interface",
+        label="Hardware Interface",
+        category="hardware",
+        status="planned",
+        description="Hardware-facing integration boundary for local device capabilities.",
+        paths=("ecosystem/domains/hardware",),
+        capability_seed=("hardware_interface.device_boundary",),
     ),
     ModuleSpec(
         module_id="browser_automation",
@@ -164,26 +249,33 @@ DEFAULT_MODULE_SPECS = (
         category="execution",
         status="support",
         description="Browser extension, debug bridge, and GUI broker integration.",
-        paths=(
-            "ecosystem/execution/browser_debug.py",
-            "ecosystem/execution/browser_extension.py",
-            "ecosystem/execution/browser_module.py",
-            "ecosystem/execution/gui_broker.py",
-            "browser_extension",
-        ),
+        paths=("ecosystem/domains/desktop_control", "browser_extension"),
     ),
     ModuleSpec(
         module_id="execution_lab",
-        label="Execution LAB",
+        label="Execution Sandbox",
         category="execution",
         status="deferred",
-        description="LAB runtime and sandbox execution lane kept deferred in current roadmap.",
+        description="Sandbox execution lane kept deferred in current roadmap.",
         paths=(
-            "ecosystem/execution/lab_runtime.py",
-            "ecosystem/execution/module.py",
-            "ecosystem/execution/runner.py",
-            "lab",
+            "ecosystem/skills/execution_lab.py",
+            "ecosystem/skills/lab_runtime.py",
+            "ecosystem/skills/sandbox.py",
             "docs/deferred/lab-runtime",
+        ),
+    ),
+    ModuleSpec(
+        module_id="lab_benchmarks",
+        label="Evaluation Benchmarks",
+        category="execution",
+        status="support",
+        description="Compatibility benchmark runners and fixtures retained in the core evaluation layer.",
+        paths=("ecosystem/evaluation_layer/benchmarks",),
+        capability_seed=(
+            "lab_benchmarks.product_readiness",
+            "lab_benchmarks.software_interaction",
+            "lab_benchmarks.terminal_bench",
+            "lab_benchmarks.swe_bench",
         ),
     ),
     ModuleSpec(
@@ -193,6 +285,19 @@ DEFAULT_MODULE_SPECS = (
         status="deferred",
         description="Autonomy, research intake, and self-upgrade loop kept out of active priority.",
         paths=("ecosystem/evolution", "ecosystem/research", "ecosystem/self_upgrade"),
+    ),
+    ModuleSpec(
+        module_id="apps_surface",
+        label="Apps Surface",
+        category="product",
+        status="active",
+        description="FastAPI service, CLI, dashboard, and repo graph UI surfaces.",
+        paths=("apps", "static"),
+        capability_seed=(
+            "apps_surface.api",
+            "apps_surface.dashboard",
+            "apps_surface.repo_graph_ui",
+        ),
     ),
 )
 
@@ -205,7 +310,9 @@ DEFAULT_FLOW_SPECS = (
         module_ids=(
             "channel_gateway",
             "orchestrator_kernel",
+            "cognition_router",
             "memory_knowledge",
+            "llm_serving",
             "connectors",
             "office_assistant",
             "control_plane",
@@ -221,6 +328,7 @@ DEFAULT_FLOW_SPECS = (
         module_ids=(
             "channel_gateway",
             "orchestrator_kernel",
+            "cognition_router",
             "memory_knowledge",
             "connectors",
             "office_assistant",
@@ -235,6 +343,7 @@ DEFAULT_FLOW_SPECS = (
         module_ids=(
             "channel_gateway",
             "orchestrator_kernel",
+            "cognition_router",
             "memory_knowledge",
             "office_assistant",
             "graph_runtime",
@@ -249,6 +358,7 @@ DEFAULT_FLOW_SPECS = (
             "channel_gateway",
             "voice_pipeline",
             "orchestrator_kernel",
+            "cognition_router",
             "memory_knowledge",
             "connectors",
             "office_assistant",
@@ -263,6 +373,7 @@ DEFAULT_FLOW_SPECS = (
         module_ids=(
             "channel_gateway",
             "orchestrator_kernel",
+            "cognition_router",
             "memory_knowledge",
             "office_assistant",
             "graph_runtime",
@@ -301,6 +412,7 @@ DEFAULT_FLOW_SPECS = (
         description="LAB sandbox and experiment flow kept frozen for now.",
         module_ids=(
             "execution_lab",
+            "lab_benchmarks",
             "orchestrator_kernel",
             "control_plane",
             "graph_runtime",
@@ -311,18 +423,29 @@ DEFAULT_FLOW_SPECS = (
 
 MODULE_RELATIONSHIPS = (
     ("channel_gateway", "orchestrator_kernel", "transport"),
+    ("orchestrator_kernel", "cognition_router", "intent_routing"),
     ("voice_pipeline", "channel_gateway", "voice_transport"),
     ("orchestrator_kernel", "memory_knowledge", "context"),
+    ("orchestrator_kernel", "llm_serving", "model_runtime"),
     ("orchestrator_kernel", "connectors", "tool_routing"),
     ("orchestrator_kernel", "control_plane", "policy"),
     ("orchestrator_kernel", "graph_runtime", "trace"),
+    ("orchestrator_kernel", "self_model", "introspection"),
     ("memory_knowledge", "connectors", "office_grounding"),
     ("office_assistant", "connectors", "office_actions"),
     ("office_assistant", "memory_knowledge", "grounded_answers"),
     ("graph_runtime", "observability_evals", "trace_review"),
     ("browser_automation", "control_plane", "ops_guard"),
     ("execution_lab", "control_plane", "ops_guard"),
+    ("execution_lab", "lab_benchmarks", "benchmark_runtime"),
+    ("lab_benchmarks", "observability_evals", "readiness_signal"),
+    ("seaf_agents", "execution_lab", "experiment_loop"),
     ("research_self_evolution", "control_plane", "governance"),
+    ("research_self_evolution", "seaf_agents", "agent_loop"),
+    ("apps_surface", "orchestrator_kernel", "runtime_api"),
+    ("apps_surface", "graph_runtime", "repo_graph_ui"),
+    ("contracts_config", "orchestrator_kernel", "contracts"),
+    ("hardware_interface", "browser_automation", "device_boundary"),
 )
 
 
@@ -343,6 +466,10 @@ class RepoGraphView:
 
     def build_payload(self) -> dict[str, Any]:
         module_flow_map = self._module_flow_map()
+        module_taxonomy_map = {
+            spec.module_id: taxonomy_for_module(spec.module_id, fallback_layer=spec.category)
+            for spec in self.module_specs
+        }
         nodes: list[dict[str, Any]] = []
         edge_index: dict[str, dict[str, Any]] = {}
         sequence_pairs: set[tuple[str, str]] = set()
@@ -354,6 +481,20 @@ class RepoGraphView:
 
         for flow in self.flow_specs:
             flow_node_id = f"flow:{flow.flow_id}"
+            flow_layers = sorted(
+                {
+                    module_taxonomy_map[module_id].ecosystem_layer
+                    for module_id in flow.module_ids
+                    if module_id in module_taxonomy_map
+                }
+            )
+            flow_domains = sorted(
+                {
+                    module_taxonomy_map[module_id].domain_module
+                    for module_id in flow.module_ids
+                    if module_id in module_taxonomy_map
+                }
+            )
             nodes.append(
                 {
                     "id": flow_node_id,
@@ -364,6 +505,8 @@ class RepoGraphView:
                     "status": flow.status,
                     "description": flow.description,
                     "flow_ids": [flow.flow_id],
+                    "ecosystem_layers": flow_layers,
+                    "domain_modules": flow_domains,
                     "size": 44,
                     "module_ids": list(flow.module_ids),
                 }
@@ -393,6 +536,7 @@ class RepoGraphView:
                 )
 
         for spec in self.module_specs:
+            taxonomy = module_taxonomy_map[spec.module_id]
             file_count = self._count_files(spec.paths)
             paths = self._existing_paths(spec.paths)
             capability_names = self._capability_names(spec)
@@ -404,6 +548,10 @@ class RepoGraphView:
                     "label": spec.label,
                     "node_type": "module",
                     "category": spec.category,
+                    "ecosystem_layer": taxonomy.ecosystem_layer,
+                    "domain_module": taxonomy.domain_module,
+                    "components": list(taxonomy.components),
+                    "architecture_path": taxonomy.architecture_path,
                     "status": spec.status,
                     "description": spec.description,
                     "flow_ids": flow_ids,
@@ -424,6 +572,10 @@ class RepoGraphView:
                         "label": self._capability_label(capability_name),
                         "node_type": "capability",
                         "category": spec.category,
+                        "ecosystem_layer": taxonomy.ecosystem_layer,
+                        "domain_module": taxonomy.domain_module,
+                        "components": [self._slug(capability_name)],
+                        "architecture_path": taxonomy.architecture_path,
                         "status": spec.status,
                         "description": f"Capability under {spec.label}.",
                         "flow_ids": flow_ids,
@@ -462,6 +614,10 @@ class RepoGraphView:
                 "id": spec.module_id,
                 "label": spec.label,
                 "category": spec.category,
+                "ecosystem_layer": module_taxonomy_map[spec.module_id].ecosystem_layer,
+                "domain_module": module_taxonomy_map[spec.module_id].domain_module,
+                "components": list(module_taxonomy_map[spec.module_id].components),
+                "architecture_path": module_taxonomy_map[spec.module_id].architecture_path,
                 "status": spec.status,
                 "description": spec.description,
                 "flow_ids": module_flow_map.get(spec.module_id, []),
@@ -487,10 +643,13 @@ class RepoGraphView:
             "active_flow_count": sum(1 for item in self.flow_specs if item.status == "active"),
             "planned_flow_count": sum(1 for item in self.flow_specs if item.status == "planned"),
             "deferred_module_count": sum(1 for item in self.module_specs if item.status == "deferred"),
+            "ecosystem_layer_count": len({item.ecosystem_layer for item in module_taxonomy_map.values()}),
+            "domain_module_count": len({item.domain_module for item in module_taxonomy_map.values()}),
         }
         return {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "default_focus_flow_id": default_focus_flow_id,
+            "ecosystem_layers": list(ECOSYSTEM_LAYERS),
             "summary": summary,
             "flows": flows,
             "modules": modules,
@@ -499,14 +658,18 @@ class RepoGraphView:
         }
 
     def _default_manifest_providers(self) -> dict[str, Callable[[], ModuleManifest]]:
+        def _channel_gateway_manifest() -> ModuleManifest:
+            from ecosystem.domains.channels import ChannelGatewayModule  # lazy: breaks circular import
+            return ChannelGatewayModule().module_manifest()
+
         return {
             "office_assistant": lambda: OfficeAssistantModule().module_manifest(),
-            "channel_gateway": lambda: ChannelGatewayModule().module_manifest(),
+            "channel_gateway": _channel_gateway_manifest,
             "connectors": lambda: ConnectorsModule().module_manifest(),
             "memory_knowledge": lambda: MemoryKnowledgeModule().module_manifest(),
             "control_plane": lambda: ControlPlaneModule().module_manifest(),
             "browser_automation": lambda: BrowserAutomationModule().module_manifest(),
-            "execution_lab": lambda: ExecutionLabModule().module_manifest(),
+            "execution_lab": lambda: execution_lab_module_manifest(),
             "research_self_evolution": lambda: ResearchSelfEvolutionModule().module_manifest(),
         }
 

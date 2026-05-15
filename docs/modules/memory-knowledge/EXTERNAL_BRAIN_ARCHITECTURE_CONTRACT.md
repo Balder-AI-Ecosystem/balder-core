@@ -10,17 +10,17 @@ It must stay valid across local, degraded, and hybrid serving modes.
 
 The contract is implemented by these live modules:
 
-- `ecosystem/memory/router.py`
-- `ecosystem/memory/library.py`
-- `ecosystem/memory/knowledge.py`
-- `ecosystem/memory/hybrid.py`
-- `ecosystem/memory/grounding.py`
+- `ecosystem/domains/memory/router.py`
+- `ecosystem/domains/memory/library.py`
+- `ecosystem/domains/memory/knowledge.py`
+- `ecosystem/domains/memory/hybrid.py`
+- `ecosystem/domains/memory/grounding.py`
 - `ecosystem/research/world_brain.py`
 - `ecosystem/research/pulse.py`
-- `ecosystem/self_model/exporter.py`
+- `ecosystem/intelligence/self_model/exporter.py`
 - `ecosystem/self_upgrade/self_audit.py`
-- `ecosystem/memory/lanes.py`
-- `ecosystem/memory/migration.py`
+- `ecosystem/domains/memory/lanes.py`
+- `ecosystem/domains/memory/migration.py`
 - `scripts/migrate_external_brain_v2.py`
 
 ## Lane taxonomy
@@ -105,7 +105,7 @@ Mass rename is not required for read compatibility.
 
 ### Self lane
 
-`ecosystem/self_model/exporter.py` and `ecosystem/self_upgrade/self_audit.py` are responsible for:
+`ecosystem/intelligence/self_model/exporter.py` and `ecosystem/self_upgrade/self_audit.py` are responsible for:
 
 - exporting verified self-model summaries
 - keeping live runtime values out of canonical self artifacts
@@ -177,6 +177,15 @@ Changing hardware or serving topology may change the active profile, but it must
 ## Migration contract
 
 Migration is additive.
+
+## Cap nhat ownership 2026-05-03
+
+Refactor hien tai da chuyen self-model va memory ownership sang namespace moi:
+
+- self-model nam duoi `ecosystem/intelligence/self_model/`
+- memory runtime/domain nam duoi `ecosystem/domains/memory/`
+
+Lane semantics va retrieval/write contract khong doi, nhung moi tai lieu va tooling moi phai tham chieu namespace hien tai thay vi duong dan legacy.
 
 `ExternalBrainMigrationManager` must:
 

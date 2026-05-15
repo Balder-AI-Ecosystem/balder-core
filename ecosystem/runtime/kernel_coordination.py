@@ -15,6 +15,7 @@ def publish_reasoning_coordination(
     self_query,
     reasoning_escalation: dict,
     reasoning_advisory: dict,
+    belief_summary: dict | None = None,
     trace_updater=update_trace_metadata,
     event_emitter=emit_event,
 ) -> None:
@@ -37,6 +38,9 @@ def publish_reasoning_coordination(
             "reasoning_advisory_only": reasoning_escalation["advisory_only"],
             "reasoning_latency_ms": reasoning_advisory["latency_ms"],
             "reasoning_advisory_used": reasoning_advisory["used"],
+            "belief_task_type": (belief_summary or {}).get("task_type"),
+            "belief_primary_hypothesis": (belief_summary or {}).get("primary_hypothesis"),
+            "belief_confidence": (belief_summary or {}).get("confidence"),
         },
     )
     event_emitter(
@@ -51,5 +55,6 @@ def publish_reasoning_coordination(
             "reasoning_advisory_used": reasoning_advisory["used"],
             "reasoning_model": reasoning_advisory.get("model"),
             "reasoning_error": reasoning_advisory.get("error"),
+            "belief_summary": belief_summary or {},
         },
     )

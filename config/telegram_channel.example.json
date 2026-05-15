@@ -1,0 +1,19 @@
+{
+  "provider": "telegram",
+  "mode": "voice_control",
+  "bot_token_env": "AUTOBOT_TELEGRAM_BOT_TOKEN",
+  "webhook_secret_env": "AUTOBOT_TELEGRAM_WEBHOOK_SECRET",
+  "allowed_chat_ids_env": "AUTOBOT_TELEGRAM_ALLOWED_CHAT_IDS",
+  "voice_pipeline_enabled": true,
+  "notes": {
+    "setup_order": [
+      "1. Copy .env.example to .env",
+      "2. Fill AUTOBOT_TELEGRAM_BOT_TOKEN",
+      "3. Fill AUTOBOT_TELEGRAM_WEBHOOK_SECRET",
+      "4. Fill AUTOBOT_TELEGRAM_ALLOWED_CHAT_IDS with your Telegram chat id",
+      "5. Start API/runtime and wire Telegram webhook to the channel gateway endpoint"
+    ],
+    "allowed_chat_ids_format": "comma-separated Telegram chat ids, for example: 123456789,987654321",
+    "security": "Do not commit real bot tokens or real chat ids into git-tracked files. Keep secrets in .env only."
+  }
+}

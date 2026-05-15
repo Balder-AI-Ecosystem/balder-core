@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from ecosystem.memory.migration import ExternalBrainMigrationManager
+from ecosystem.domains.memory.migration import ExternalBrainMigrationManager
 
 
 def main() -> int:

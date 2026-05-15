@@ -243,11 +243,11 @@ class MethodRegistryManager:
 
     def _target_module(self, method_card: MethodCard) -> str:
         if method_card.category.startswith("evaluation_and_safety"):
-            return "ecosystem/evals"
+            return "ecosystem/evaluation_layer"
         if method_card.category.startswith("inference_and_serving"):
-            return "ecosystem/serving"
+            return "ecosystem/intelligence/llm_serving"
         if method_card.category.startswith("retrieval_and_memory"):
-            return "ecosystem/memory"
+            return "ecosystem/domains/memory"
         return "ecosystem/runtime"
 
     def _offline_eval_suite(self, method_card: MethodCard) -> list[str]:

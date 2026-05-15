@@ -1,16 +1,24 @@
 {
   "roles": {
     "intent_router": "gemma4:26b-moe-iq3xs",
-    "planner_reasoner": "kimi-k2.5:cloud",
-    "fast_responder": "gemma4:e2b",
-    "coder": "kimi-k2.5:cloud",
-    "critic": "kimi-k2.5:cloud",
-    "judge": "kimi-k2.5:cloud",
-    "research_synthesizer": "kimi-k2.5:cloud",
-    "signal_triager": "gemma4:e2b",
-    "memory_manager": "gemma4:e2b",
-    "eval_grader": "kimi-k2.5:cloud",
-    "vision_analyst": "gemma4:e2b"
+    "planner_reasoner": "gemma4:26b-moe-iq3xs",
+    "planner_reasoner_fallback": "gemma4:26b-moe-iq3xs",
+    "fast_responder": "gemma4:26b-moe-iq3xs",
+    "coder": "qwen2.5-coder:14b",
+    "coder_fallback": "gemma4:26b-moe-iq3xs",
+    "critic": "gemma4:26b-moe-iq3xs",
+    "critic_fallback": "gemma4:26b-moe-iq3xs",
+    "judge": "gemma4:26b-moe-iq3xs",
+    "judge_fallback": "gemma4:26b-moe-iq3xs",
+    "research_synthesizer": "gemma4:26b-moe-iq3xs",
+    "research_synthesizer_fallback": "gemma4:26b-moe-iq3xs",
+    "signal_triager": "gemma4:26b-moe-iq3xs",
+    "memory_manager": "gemma4:26b-moe-iq3xs",
+    "eval_grader": "gemma4:26b-moe-iq3xs",
+    "eval_grader_fallback": "gemma4:26b-moe-iq3xs",
+    "vision_analyst": "gemma4:e2b",
+    "vision_reasoner": "gemma4:e2b",
+    "vision_deep": "gemma4:26b-moe-iq3xs"
   },
   "physical_models": {
     "gemma4:e2b": {
@@ -23,6 +31,11 @@
       "cost_tier": "high",
       "latency_tier": "high"
     },
+    "qwen2.5-coder:14b": {
+      "quality_tier": "coder",
+      "cost_tier": "medium",
+      "latency_tier": "medium"
+    },
     "kimi-k2.5:cloud": {
       "quality_tier": "deep",
       "cost_tier": "cloud",
@@ -30,7 +43,7 @@
     }
   },
   "intent_model": "gemma4:26b-moe-iq3xs",
-  "reasoning_model": "kimi-k2.5:cloud",
-  "fast_model": "gemma4:e2b",
-  "coder_model": "kimi-k2.5:cloud"
+  "reasoning_model": "gemma4:26b-moe-iq3xs",
+  "fast_model": "gemma4:26b-moe-iq3xs",
+  "coder_model": "qwen2.5-coder:14b"
 }

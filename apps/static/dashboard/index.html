@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS Dashboard</title>
+  <style>
+    :root {
+      --bg: #111111;
+      --panel: #1b1b1b;
+      --panel-soft: #222222;
+      --line: #343434;
+      --text: #f4f1ea;
+      --muted: #a8a29a;
+      --accent: #e3a548;
+      --blue: #2d5bff;
+      --cyan: #5bc9d7;
+      --green: #66d18f;
+      --red: #ff6b6b;
+      --amber: #f1c15b;
+      --assistant: #262626;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", sans-serif;
+    }
+    body { display: grid; place-items: center; padding: 24px; }
+
+    .dashboard-shell {
+      width: min(1120px, 100%);
+      height: min(90vh, 940px);
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .header { padding: 18px 22px 12px; border-bottom: 1px solid var(--line); }
+    .header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .header h1 { margin: 0; font-size: 1.08rem; }
+    .header p { margin: 6px 0 0; color: var(--muted); font-size: 0.92rem; }
+
+    .tabs {
+      display: inline-grid;
+      grid-template-columns: repeat(4, minmax(76px, 1fr));
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #121212;
+      min-width: 344px;
+    }
+    .tab-button {
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 12px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-button.active { background: var(--accent); color: #151515; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) auto auto auto;
+      gap: 10px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    input, textarea, button { font: inherit; }
+    input, textarea {
+      width: 100%;
+      background: #101010;
+      color: var(--text);
+      border: 1px solid #343434;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      background: var(--accent);
+      color: #151515;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; color: var(--muted); border: 1px solid #3a3a3a; }
+    button:disabled { opacity: 0.55; cursor: default; }
+
+    .view { min-height: 0; display: none; }
+    .view.active { display: grid; }
+
+    .chat-view {
+      grid-template-rows: 1fr;
+      min-height: 0;
+    }
+    .messages {
+      padding: 18px 22px;
+      overflow: auto;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+    .bubble {
+      max-width: min(760px, 88%);
+      padding: 14px 16px;
+      border-radius: 8px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.user { justify-self: end; background: var(--blue); color: white; }
+    .bubble.assistant { justify-self: start; background: var(--assistant); border: 1px solid var(--line); }
+
+    .flow-view {
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      overflow: hidden;
+    }
+    .flow-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px 22px 0;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #161616;
+      min-width: 0;
+    }
+    .metric-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .metric-value { margin-top: 4px; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .flow-content {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px 22px;
+      display: grid;
+      gap: 16px;
+    }
+    .flow-board {
+      position: relative;
+      min-height: 330px;
+      border: 1px solid #365761;
+      border-radius: 8px;
+      background:
+        linear-gradient(90deg, rgba(91, 201, 215, 0.08) 1px, transparent 1px),
+        linear-gradient(rgba(91, 201, 215, 0.05) 1px, transparent 1px),
+        #141b20;
+      background-size: 28px 28px;
+      padding: 24px;
+      overflow: hidden;
+    }
+    .flow-lane {
+      display: grid;
+      grid-template-columns: minmax(120px, 0.85fr) 42px minmax(140px, 1fr) 42px minmax(140px, 1fr) 42px minmax(160px, 1fr);
+      align-items: center;
+      gap: 0;
+      min-height: 140px;
+    }
+    .flow-branches {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .lab-view {
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      overflow: hidden;
+    }
+    .lab-lane {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .lab-lane + .lab-lane { margin-top: 12px; }
+    .lab-node-wide { grid-column: span 2; }
+    .graph-view {
+      min-height: 0;
+      overflow: hidden;
+    }
+    .graph-frame {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border: 0;
+      background: #101010;
+    }
+    .lab-output {
+      margin-top: 14px;
+      border: 1px solid #365761;
+      border-radius: 6px;
+      min-height: 150px;
+      background: rgba(10, 15, 18, 0.86);
+      overflow: hidden;
+    }
+    .lab-output-title {
+      padding: 10px 12px;
+      border-bottom: 1px solid #365761;
+      color: #f7fbff;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .lab-output-body {
+      padding: 12px;
+      color: var(--text);
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 260px;
+      overflow: auto;
+    }
+    .node {
+      min-height: 76px;
+      border: 1px solid #5bc9d7;
+      border-radius: 6px;
+      background: rgba(22, 28, 34, 0.94);
+      box-shadow: 0 0 0 1px rgba(91, 201, 215, 0.12) inset;
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .node-title {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 0.9rem;
+      color: #f7fbff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .node-detail {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .node.waiting { border-color: var(--muted); opacity: 0.72; }
+    .node.active { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(241, 193, 91, 0.25) inset, 0 0 18px rgba(241, 193, 91, 0.12); }
+    .node.done { border-color: var(--green); }
+    .node.error { border-color: var(--red); box-shadow: 0 0 0 1px rgba(255, 107, 107, 0.28) inset; }
+    .connector {
+      height: 2px;
+      background: linear-gradient(90deg, rgba(91, 201, 215, 0.35), rgba(91, 201, 215, 0.95));
+      position: relative;
+    }
+    .connector::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      top: -5px;
+      border-left: 8px solid var(--cyan);
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+    }
+    .dots {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+      color: var(--cyan);
+      opacity: 0.85;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .composer {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      gap: 12px;
+      padding: 18px 22px 22px;
+      border-top: 1px solid var(--line);
+      align-items: stretch;
+    }
+    .mode-picker {
+      display: inline-grid;
+      grid-template-columns: repeat(3, minmax(64px, 1fr));
+      gap: 4px;
+      align-self: start;
+      padding: 4px;
+      min-width: 220px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #121212;
+    }
+    .mode-button {
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .mode-button.active {
+      background: var(--accent);
+      color: #151515;
+    }
+    .status { color: var(--muted); font-size: 0.9rem; padding: 0 22px 10px; }
+
+    @media (max-width: 860px) {
+      body { padding: 0; }
+      .dashboard-shell { width: 100%; height: 100vh; border-radius: 0; }
+      .header-row { align-items: flex-start; flex-direction: column; }
+      .tabs { width: 100%; }
+      .toolbar, .composer { grid-template-columns: 1fr; }
+      .mode-picker { width: 100%; min-width: 0; }
+      .flow-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow-lane {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .lab-lane { grid-template-columns: 1fr; }
+      .lab-node-wide { grid-column: span 1; }
+      .connector {
+        width: 2px;
+        height: 24px;
+        justify-self: center;
+      }
+      .connector::after {
+        right: -5px;
+        top: 18px;
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-top: 8px solid var(--cyan);
+        border-bottom: 0;
+      }
+      .flow-branches { grid-template-columns: 1fr; }
+      .bubble { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="dashboard-shell">
+    <header class="header">
+      <div class="header-row">
+        <div>
+          <h1>JARVIS Dashboard</h1>
+          <p>Chat and live flow tracing for runtime tests.</p>
+        </div>
+        <nav class="tabs" aria-label="Dashboard tabs">
+          <button id="tab-chat" class="tab-button active" type="button" data-view="chat">Chat</button>
+          <button id="tab-flow" class="tab-button" type="button" data-view="flow">Flow</button>
+          <button id="tab-lab" class="tab-button" type="button" data-view="lab">LAB</button>
+          <button id="tab-graph" class="tab-button" type="button" data-view="graph">Graph</button>
+        </nav>
+      </div>
+    </header>
+
+    <section class="toolbar">
+      <input id="session-id" type="text" placeholder="Session ID (optional)">
+      <button id="load-history" class="secondary" type="button">Load History</button>
+      <button id="refresh-flow" class="secondary" type="button">Refresh Flow</button>
+      <button id="clear-chat" class="secondary" type="button">Clear View</button>
+    </section>
+
+    <section id="chat-view" class="view chat-view active">
+      <section id="messages" class="messages" aria-live="polite"></section>
+    </section>
+
+    <section id="flow-view" class="view flow-view">
+      <div class="flow-summary">
+        <div class="metric"><div class="metric-label">Trace</div><div id="metric-trace" class="metric-value">None</div></div>
+        <div class="metric"><div class="metric-label">Surface</div><div id="metric-surface" class="metric-value">Unknown</div></div>
+        <div class="metric"><div class="metric-label">Intent</div><div id="metric-intent" class="metric-value">Unknown</div></div>
+        <div class="metric"><div class="metric-label">Status</div><div id="metric-status" class="metric-value">Waiting</div></div>
+      </div>
+      <div class="flow-content">
+        <section class="flow-board" aria-label="Runtime flow diagram">
+          <div class="flow-lane">
+            <article id="node-user" class="node waiting"><div class="node-title">User</div><div class="node-detail">Waiting for a message.</div></article>
+            <div class="connector"></div>
+            <article id="node-router" class="node waiting"><div class="node-title">Router</div><div class="node-detail">No route yet.</div></article>
+            <div class="connector"></div>
+            <article id="node-core" class="node waiting"><div class="node-title">Core</div><div class="node-detail">Intent and context.</div></article>
+            <div class="connector"></div>
+            <article id="node-result" class="node waiting"><div class="node-title">Result</div><div class="node-detail">No result yet.</div></article>
+          </div>
+          <div class="dots" aria-hidden="true">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          </div>
+          <div class="flow-branches">
+            <article id="node-memory" class="node waiting"><div class="node-title">Memory</div><div class="node-detail">Knowledge/history recovery.</div></article>
+            <article id="node-tool" class="node waiting"><div class="node-title">Tool / Skill</div><div class="node-detail">Office, desktop, browser, lab.</div></article>
+            <article id="node-model" class="node waiting"><div class="node-title">Model</div><div class="node-detail">LLM reasoning/generation.</div></article>
+            <article id="node-error" class="node waiting"><div class="node-title">Block / Error</div><div class="node-detail">No block reported.</div></article>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="lab-view" class="view lab-view">
+      <div class="flow-summary">
+        <div class="metric"><div class="metric-label">LAB Trace</div><div id="metric-lab-trace" class="metric-value">None</div></div>
+        <div class="metric"><div class="metric-label">Surface</div><div id="metric-lab-surface" class="metric-value">Unknown</div></div>
+        <div class="metric"><div class="metric-label">Mode</div><div id="metric-lab-mode" class="metric-value">Waiting</div></div>
+        <div class="metric"><div class="metric-label">Status</div><div id="metric-lab-status" class="metric-value">Waiting</div></div>
+      </div>
+      <div class="flow-content">
+        <section class="flow-board" aria-label="LAB flow diagram">
+          <div class="lab-lane">
+            <article id="lab-goal" class="node waiting lab-node-wide"><div class="node-title">Goal</div><div class="node-detail">Waiting for LAB objective.</div></article>
+            <article id="lab-runtime" class="node waiting lab-node-wide"><div class="node-title">Runtime</div><div class="node-detail">Sandbox readiness.</div></article>
+          </div>
+          <div class="lab-lane">
+            <article id="lab-hypothesis" class="node waiting"><div class="node-title">Hypothesis</div><div class="node-detail">ScientistAgent.</div></article>
+            <article id="lab-critique" class="node waiting"><div class="node-title">Critique</div><div class="node-detail">CriticAgent.</div></article>
+            <article id="lab-code" class="node waiting"><div class="node-title">Code</div><div class="node-detail">CoderAgent.</div></article>
+            <article id="lab-review" class="node waiting"><div class="node-title">Review</div><div class="node-detail">CodeReviewer.</div></article>
+          </div>
+          <div class="lab-lane">
+            <article id="lab-execute" class="node waiting"><div class="node-title">Execute</div><div class="node-detail">Sandbox execution.</div></article>
+            <article id="lab-judge" class="node waiting"><div class="node-title">Judge</div><div class="node-detail">JudgeAgent.</div></article>
+            <article id="lab-learn" class="node waiting"><div class="node-title">Learn</div><div class="node-detail">StrategyMemory.</div></article>
+            <article id="lab-block" class="node waiting"><div class="node-title">Block / Stagnation</div><div class="node-detail">No block reported.</div></article>
+          </div>
+          <article class="lab-output">
+            <div id="lab-output-title" class="lab-output-title">LAB Output</div>
+            <div id="lab-output-body" class="lab-output-body">Waiting for code, review, execute, judge, or learn output.</div>
+          </article>
+        </section>
+      </div>
+    </section>
+
+    <section id="graph-view" class="view graph-view">
+      <iframe class="graph-frame" title="Graph Viewer" src="/repo-graph"></iframe>
+    </section>
+
+    <div id="status" class="status">Ready.</div>
+    <form id="composer" class="composer">
+      <div class="mode-picker" role="group" aria-label="Chat mode">
+        <button class="mode-button active" type="button" data-chat-mode="auto" title="Tu dong chon chat hoac actions">Auto</button>
+        <button class="mode-button" type="button" data-chat-mode="chat" title="Chi chat, khong goi tool/action">Chat</button>
+        <button class="mode-button" type="button" data-chat-mode="actions" title="Cho phep JARVIS dung actions khi can">Actions</button>
+      </div>
+      <textarea id="message" placeholder="Nhap noi dung can chat voi JARVIS..." required></textarea>
+      <button id="cancel-chat" class="secondary" type="button" disabled>Cancel</button>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </main>
+
+  <script>
+    const elements = {
+      sessionId: document.getElementById("session-id"),
+      messages: document.getElementById("messages"),
+      status: document.getElementById("status"),
+      message: document.getElementById("message"),
+      send: document.getElementById("send"),
+      cancelChat: document.getElementById("cancel-chat"),
+      form: document.getElementById("composer"),
+      loadHistory: document.getElementById("load-history"),
+      clearChat: document.getElementById("clear-chat"),
+      refreshFlow: document.getElementById("refresh-flow"),
+      modeButtons: Array.from(document.querySelectorAll(".mode-button")),
+      metrics: {
+        trace: document.getElementById("metric-trace"),
+        surface: document.getElementById("metric-surface"),
+        intent: document.getElementById("metric-intent"),
+        status: document.getElementById("metric-status"),
+      },
+      labMetrics: {
+        trace: document.getElementById("metric-lab-trace"),
+        surface: document.getElementById("metric-lab-surface"),
+        mode: document.getElementById("metric-lab-mode"),
+        status: document.getElementById("metric-lab-status"),
+      },
+      nodes: {
+        user: document.getElementById("node-user"),
+        router: document.getElementById("node-router"),
+        core: document.getElementById("node-core"),
+        memory: document.getElementById("node-memory"),
+        tool: document.getElementById("node-tool"),
+        model: document.getElementById("node-model"),
+        result: document.getElementById("node-result"),
+        error: document.getElementById("node-error"),
+      },
+      labNodes: {
+        goal: document.getElementById("lab-goal"),
+        runtime: document.getElementById("lab-runtime"),
+        hypothesis: document.getElementById("lab-hypothesis"),
+        critique: document.getElementById("lab-critique"),
+        code: document.getElementById("lab-code"),
+        review: document.getElementById("lab-review"),
+        execute: document.getElementById("lab-execute"),
+        judge: document.getElementById("lab-judge"),
+        learn: document.getElementById("lab-learn"),
+        block: document.getElementById("lab-block"),
+      },
+      labOutputTitle: document.getElementById("lab-output-title"),
+      labOutputBody: document.getElementById("lab-output-body"),
+    };
+
+    let flowTimer = null;
+    let lastEventIso = null;
+    let activeChatAbort = null;
+    const activeSessionKey = "jarvis-dashboard-session";
+    const chatModeKey = "jarvis-dashboard-chat-mode";
+    let chatMode = "auto";
+
+    function setStatus(text) {
+      elements.status.textContent = text;
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    function appendBubble(role, text) {
+      const item = document.createElement("article");
+      item.className = `bubble ${role}`;
+      item.innerHTML = escapeHtml(text);
+      elements.messages.appendChild(item);
+      elements.messages.scrollTop = elements.messages.scrollHeight;
+    }
+
+    function currentSessionId() {
+      const value = elements.sessionId.value.trim();
+      return value || null;
+    }
+
+    function ensureSessionId() {
+      let value = currentSessionId();
+      if (!value) {
+        value = `dash-${Date.now().toString(36)}`;
+        elements.sessionId.value = value;
+      }
+      try { localStorage.setItem(activeSessionKey, value); } catch (_) {}
+      return value;
+    }
+
+    function setChatMode(mode) {
+      chatMode = ["auto", "chat", "actions"].includes(mode) ? mode : "auto";
+      for (const button of elements.modeButtons) {
+        button.classList.toggle("active", button.dataset.chatMode === chatMode);
+        button.setAttribute("aria-pressed", button.dataset.chatMode === chatMode ? "true" : "false");
+      }
+      try { localStorage.setItem(chatModeKey, chatMode); } catch (_) {}
+      setStatus(`Mode: ${chatMode === "actions" ? "Actions" : chatMode === "chat" ? "Chat" : "Auto"}.`);
+    }
+
+
+    function switchView(viewName) {
+      for (const button of document.querySelectorAll(".tab-button")) {
+        button.classList.toggle("active", button.dataset.view === viewName);
+      }
+      document.getElementById("chat-view").classList.toggle("active", viewName === "chat");
+      document.getElementById("flow-view").classList.toggle("active", viewName === "flow");
+      document.getElementById("lab-view").classList.toggle("active", viewName === "lab");
+      document.getElementById("graph-view").classList.toggle("active", viewName === "graph");
+      elements.form.style.display = viewName === "chat" ? "grid" : "none";
+      if (viewName === "flow" || viewName === "lab") refreshFlow();
+    }
+
+    function setNode(node, state, title, detail) {
+      node.className = `node ${state}`;
+      node.querySelector(".node-title").textContent = title;
+      node.querySelector(".node-detail").textContent = detail || "";
+    }
+
+    function resetFlow() {
+      elements.metrics.trace.textContent = "None";
+      elements.metrics.surface.textContent = "Unknown";
+      elements.metrics.intent.textContent = "Unknown";
+      elements.metrics.status.textContent = "Waiting";
+      setNode(elements.nodes.user, "waiting", "User", "Waiting for a message.");
+      setNode(elements.nodes.router, "waiting", "Router", "No route yet.");
+      setNode(elements.nodes.core, "waiting", "Core", "Intent and context.");
+      setNode(elements.nodes.memory, "waiting", "Memory", "Knowledge/history recovery.");
+      setNode(elements.nodes.tool, "waiting", "Tool / Skill", "Office, desktop, browser, lab.");
+      setNode(elements.nodes.model, "waiting", "Model", "LLM reasoning/generation.");
+      setNode(elements.nodes.result, "waiting", "Result", "No result yet.");
+      setNode(elements.nodes.error, "waiting", "Block / Error", "No block reported.");
+    }
+
+    function resetLab() {
+      elements.labMetrics.trace.textContent = "None";
+      elements.labMetrics.surface.textContent = "Unknown";
+      elements.labMetrics.mode.textContent = "Waiting";
+      elements.labMetrics.status.textContent = "Waiting";
+      setNode(elements.labNodes.goal, "waiting", "Goal", "Waiting for LAB objective.");
+      setNode(elements.labNodes.runtime, "waiting", "Runtime", "Sandbox readiness.");
+      setNode(elements.labNodes.hypothesis, "waiting", "Hypothesis", "ScientistAgent.");
+      setNode(elements.labNodes.critique, "waiting", "Critique", "CriticAgent.");
+      setNode(elements.labNodes.code, "waiting", "Code", "CoderAgent.");
+      setNode(elements.labNodes.review, "waiting", "Review", "CodeReviewer.");
+      setNode(elements.labNodes.execute, "waiting", "Execute", "Sandbox execution.");
+      setNode(elements.labNodes.judge, "waiting", "Judge", "JudgeAgent.");
+      setNode(elements.labNodes.learn, "waiting", "Learn", "StrategyMemory.");
+      setNode(elements.labNodes.block, "waiting", "Block / Stagnation", "No block reported.");
+      elements.labOutputTitle.textContent = "LAB Output";
+      elements.labOutputBody.textContent = "Waiting for code, review, execute, judge, or learn output.";
+    }
+
+    function summarizePayload(payload) {
+      if (!payload || typeof payload !== "object") return "";
+      const parts = [];
+      for (const key of [
+        "turn_kind", "action_surface", "domain_bucket", "handler_family",
+        "routing_source", "intent", "mode", "model", "control_mode",
+        "answer_confidence_mode", "answer_confidence_score", "execution_failure_reason"
+      ]) {
+        if (payload[key] !== undefined && payload[key] !== null && payload[key] !== "") {
+          parts.push(`${key}: ${payload[key]}`);
+        }
+      }
+      return parts.join(" | ");
+    }
+
+    function newestTrace(events) {
+      const traces = new Map();
+      for (const event of events) {
+        const id = event.trace_id || "unknown";
+        if (!traces.has(id)) traces.set(id, []);
+        traces.get(id).push(event);
+      }
+      let best = [];
+      for (const items of traces.values()) {
+        items.sort((a, b) => String(a.ts || "").localeCompare(String(b.ts || "")));
+        if (!best.length || String(items[items.length - 1].ts || "") > String(best[best.length - 1].ts || "")) {
+          best = items;
+        }
+      }
+      return best;
+    }
+
+    function deriveFlow(traceEvents) {
+      const state = {
+        trace: "",
+        surface: "Unknown",
+        intent: "Unknown",
+        status: "Running",
+        failed: false,
+        completed: false,
+        lastPayload: null,
+      };
+      for (const event of traceEvents) {
+        state.trace = event.trace_id || state.trace;
+        const payload = event.payload || {};
+        if (payload.action_surface) state.surface = payload.action_surface;
+        if (payload.intent) state.intent = payload.intent;
+        if (event.kind === "turn_completed") {
+          state.completed = true;
+          state.status = payload.execution_failure_reason ? "Failed" : "Completed";
+          if (payload.execution_failure_reason) state.failed = true;
+        }
+        if (event.kind === "error") {
+          state.failed = true;
+          state.status = "Error";
+        }
+        state.lastPayload = payload;
+      }
+      return state;
+    }
+
+    function renderFlow(events) {
+      const traceEvents = newestTrace(events || []);
+      if (!traceEvents.length) {
+        resetFlow();
+        return;
+      }
+
+      const flow = deriveFlow(traceEvents);
+      elements.metrics.trace.textContent = flow.trace || "Unknown";
+      elements.metrics.surface.textContent = flow.surface;
+      elements.metrics.intent.textContent = flow.intent;
+      elements.metrics.status.textContent = flow.status;
+
+      const last = traceEvents[traceEvents.length - 1];
+      lastEventIso = last.ts || lastEventIso;
+
+      setNode(elements.nodes.user, "done", "User", last?.message || "Message submitted.");
+
+      const router = traceEvents.find((event) => event.step === "ACTION_ROUTER");
+      if (router) {
+        const payload = router.payload || {};
+        setNode(
+          elements.nodes.router,
+          "done",
+          "Router",
+          `${payload.turn_kind || "turn"} / ${payload.action_surface || "surface"} via ${payload.routing_source || "unknown"}`
+        );
+      } else {
+        setNode(elements.nodes.router, "active", "Router", "Waiting for ACTION_ROUTER.");
+      }
+
+      const analysis = traceEvents.find((event) => event.step === "ANALYSIS" || event.step === "SELF_MODEL");
+      setNode(
+        elements.nodes.core,
+        analysis ? "done" : "active",
+        analysis?.step === "SELF_MODEL" ? "Self Model" : "Core",
+        analysis?.message || "Intent, context, and control gate."
+      );
+
+      const memory = traceEvents.filter((event) => event.step === "RECOVERY" || event.lane === "knowledge");
+      setNode(
+        elements.nodes.memory,
+        memory.length ? "done" : "waiting",
+        "Memory",
+        memory.length ? memory[memory.length - 1].message : "No knowledge recovery in this turn."
+      );
+
+      const tool = traceEvents.find((event) =>
+        event.step === "DESKTOP_ACTION" ||
+        event.step?.startsWith("OFFICE_") ||
+        event.step?.startsWith("WEB_") ||
+        event.step?.startsWith("LAB_") ||
+        event.step === "HYPOTHESIS" ||
+        event.step === "CRITIQUE" ||
+        event.step === "CODE" ||
+        event.step === "REVIEW" ||
+        event.step === "EXECUTE" ||
+        event.step === "JUDGE" ||
+        event.step === "GATE"
+      );
+      setNode(
+        elements.nodes.tool,
+        tool ? (flow.failed ? "error" : "done") : "waiting",
+        "Tool / Skill",
+        tool?.message || "No tool invocation in this turn."
+      );
+
+      const model = traceEvents.find((event) => event.step === "REASONING");
+      setNode(
+        elements.nodes.model,
+        model ? (flow.failed ? "error" : "done") : "waiting",
+        "Model",
+        model?.message || "No model generation recorded."
+      );
+
+      const finalEvent = traceEvents.find((event) => event.kind === "turn_completed");
+      setNode(
+        elements.nodes.result,
+        finalEvent ? (flow.failed ? "error" : "done") : "active",
+        "Result",
+        finalEvent ? summarizePayload(finalEvent.payload || {}) : "Turn is still running or no completion event."
+      );
+
+      const failure = traceEvents.find((event) => (event.payload || {}).execution_failure_reason) ||
+        traceEvents.find((event) => event.kind === "error");
+      setNode(
+        elements.nodes.error,
+        failure ? "error" : "waiting",
+        failure ? "Block / Error" : "Block / Error",
+        failure ? ((failure.payload || {}).execution_failure_reason || failure.message || "Error event recorded.") : "No block reported."
+      );
+    }
+
+    function latestStep(traceEvents, names) {
+      const wanted = new Set(names);
+      for (let index = traceEvents.length - 1; index >= 0; index -= 1) {
+        const step = traceEvents[index].step || "";
+        if (wanted.has(step)) return traceEvents[index];
+      }
+      return null;
+    }
+
+    function labOutputText(event) {
+      if (!event) return "";
+      const payload = event.payload || {};
+      const candidates = [
+        payload.code,
+        payload.patch,
+        payload.diff,
+        payload.review,
+        payload.result,
+        payload.stdout,
+        payload.stderr,
+        payload.summary,
+        payload.detail,
+        event.message,
+      ];
+      for (const item of candidates) {
+        if (item !== undefined && item !== null && String(item).trim()) {
+          return String(item);
+        }
+      }
+      return JSON.stringify(payload, null, 2);
+    }
+
+    function labOutputTitle(event) {
+      const step = event?.step || "LAB";
+      if (step === "CODE") return "Generated Code / Patch";
+      if (step === "REVIEW") return "Code Review";
+      if (step === "EXECUTE") return "Sandbox Execution";
+      if (step === "JUDGE") return "Judge Result";
+      if (step === "LEARN" || step === "STRATEGY_MEMORY") return "Learning / StrategyMemory";
+      if (step === "CRITIQUE") return "Critique";
+      if (step === "HYPOTHESIS") return "Hypothesis";
+      return "LAB Output";
+    }
+
+    function renderLab(events) {
+      const traceEvents = newestTrace(events || []);
+      if (!traceEvents.length) {
+        resetLab();
+        return;
+      }
+      const flow = deriveFlow(traceEvents);
+      elements.labMetrics.trace.textContent = flow.trace || "Unknown";
+      elements.labMetrics.surface.textContent = flow.surface;
+      elements.labMetrics.mode.textContent = flow.intent || "Unknown";
+      elements.labMetrics.status.textContent = flow.status;
+
+      const router = latestStep(traceEvents, ["ACTION_ROUTER"]);
+      const labStart = latestStep(traceEvents, ["LAB_START"]);
+      const runtime = latestStep(traceEvents, ["LAB_RUNTIME_STATUS"]);
+      const hypothesis = latestStep(traceEvents, ["HYPOTHESIS"]);
+      const critique = latestStep(traceEvents, ["CRITIQUE"]);
+      const code = latestStep(traceEvents, ["CODE"]);
+      const review = latestStep(traceEvents, ["REVIEW"]);
+      const execute = latestStep(traceEvents, ["EXECUTE"]);
+      const judge = latestStep(traceEvents, ["JUDGE"]);
+      const learn = latestStep(traceEvents, ["LEARN", "STRATEGY_MEMORY"]);
+      const failure = traceEvents.find((event) => (event.payload || {}).execution_failure_reason) ||
+        traceEvents.find((event) => event.kind === "error");
+      const outputEvent = latestStep(traceEvents, ["LEARN", "STRATEGY_MEMORY", "JUDGE", "EXECUTE", "REVIEW", "CODE", "CRITIQUE", "HYPOTHESIS", "LAB_START"]);
+
+      setNode(elements.labNodes.goal, labStart ? "done" : router ? "active" : "waiting", "Goal", labStart?.message || router?.message || "Waiting for LAB objective.");
+      setNode(elements.labNodes.runtime, runtime ? "done" : "waiting", "Runtime", runtime?.message || "Sandbox readiness.");
+      setNode(elements.labNodes.hypothesis, hypothesis ? "done" : "waiting", "Hypothesis", hypothesis?.message || "ScientistAgent.");
+      setNode(elements.labNodes.critique, critique ? "done" : "waiting", "Critique", critique?.message || "CriticAgent.");
+      setNode(elements.labNodes.code, code ? "done" : "waiting", "Code", code?.message || "CoderAgent.");
+      setNode(elements.labNodes.review, review ? "done" : "waiting", "Review", review?.message || "CodeReviewer.");
+      setNode(elements.labNodes.execute, execute ? (failure ? "error" : "done") : "waiting", "Execute", execute?.message || "Sandbox execution.");
+      setNode(elements.labNodes.judge, judge ? (failure ? "error" : "done") : "waiting", "Judge", judge?.message || "JudgeAgent.");
+      setNode(elements.labNodes.learn, learn ? "done" : "waiting", "Learn", learn?.message || "StrategyMemory.");
+      setNode(
+        elements.labNodes.block,
+        failure ? "error" : "waiting",
+        "Block / Stagnation",
+        failure ? ((failure.payload || {}).execution_failure_reason || failure.message || "Error event recorded.") : "No block reported."
+      );
+      elements.labOutputTitle.textContent = labOutputTitle(outputEvent);
+      elements.labOutputBody.textContent = labOutputText(outputEvent) || "Waiting for code, review, execute, judge, or learn output.";
+    }
+
+    async function loadHistory() {
+      const sessionId = currentSessionId();
+      const url = new URL("/chat/history", window.location.origin);
+      if (sessionId) url.searchParams.set("session_id", sessionId);
+      setStatus("Loading history...");
+      try {
+        const response = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const items = await response.json();
+        elements.messages.innerHTML = "";
+        for (const item of items) {
+          appendBubble(item.role === "user" ? "user" : "assistant", item.content || "");
+        }
+        setStatus(`Loaded ${items.length} history item(s).`);
+      } catch (error) {
+        setStatus(`History load failed: ${error}`);
+      }
+    }
+
+    async function refreshFlow() {
+      const sessionId = currentSessionId();
+      const url = new URL("/chat/events", window.location.origin);
+      url.searchParams.set("limit", "80");
+      if (sessionId) url.searchParams.set("session_id", sessionId);
+      try {
+        const response = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        renderFlow(data.items || []);
+        renderLab(data.items || []);
+      } catch (error) {
+        elements.metrics.status.textContent = "Flow load failed";
+        elements.labMetrics.status.textContent = "LAB load failed";
+        setNode(elements.nodes.error, "error", "Flow Error", String(error));
+        setNode(elements.labNodes.block, "error", "LAB Error", String(error));
+      }
+    }
+
+    function startFlowPolling() {
+      if (flowTimer) clearInterval(flowTimer);
+      flowTimer = setInterval(refreshFlow, 2000);
+    }
+
+    async function cancelActiveChat() {
+      const sessionId = currentSessionId();
+      if (activeChatAbort) activeChatAbort.abort();
+      elements.cancelChat.disabled = true;
+      setStatus("Cancelling...");
+      try {
+        const response = await fetch("/chat/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ session_id: sessionId }),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        setStatus(data.cancelled ? "Cancel requested." : "No active turn to cancel.");
+      } catch (error) {
+        setStatus(`Cancel failed: ${error}`);
+      }
+    }
+
+    elements.form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = elements.message.value.trim();
+      if (!message) return;
+
+      const sessionId = ensureSessionId();
+      const payload = { message, session_id: sessionId, chat_mode: chatMode };
+
+      appendBubble("user", message);
+      elements.message.value = "";
+      elements.send.disabled = true;
+      elements.cancelChat.disabled = false;
+      setStatus("Sending...");
+      switchView("flow");
+      resetFlow();
+      resetLab();
+      setNode(elements.nodes.user, "active", "User", message);
+      startFlowPolling();
+
+      try {
+        activeChatAbort = new AbortController();
+        const response = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(payload),
+          signal: activeChatAbort.signal,
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const detail = typeof data?.detail === "string" ? data.detail : JSON.stringify(data, null, 2);
+          throw new Error(detail);
+        }
+        const content = typeof data?.content === "string" && data.content.trim()
+          ? data.content
+          : JSON.stringify(data, null, 2);
+        appendBubble("assistant", content);
+        setStatus("Reply received.");
+      } catch (error) {
+        const cancelled = error && error.name === "AbortError";
+        appendBubble("assistant", cancelled ? "Request cancelled." : `Request failed: ${error}`);
+        setStatus(cancelled ? "Cancelled." : "Send failed.");
+      } finally {
+        activeChatAbort = null;
+        elements.send.disabled = false;
+        elements.cancelChat.disabled = true;
+        await refreshFlow();
+        elements.message.focus();
+      }
+    });
+
+    elements.message.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+      }
+      event.preventDefault();
+      if (!elements.send.disabled) {
+        elements.form.requestSubmit();
+      }
+    });
+
+    for (const button of document.querySelectorAll(".tab-button")) {
+      button.addEventListener("click", () => switchView(button.dataset.view));
+    }
+    for (const button of elements.modeButtons) {
+      button.addEventListener("click", () => setChatMode(button.dataset.chatMode));
+    }
+    elements.cancelChat.addEventListener("click", cancelActiveChat);
+
+    elements.loadHistory.addEventListener("click", loadHistory);
+    elements.refreshFlow.addEventListener("click", refreshFlow);
+    elements.clearChat.addEventListener("click", () => {
+      elements.messages.innerHTML = "";
+      setStatus("View cleared.");
+    });
+    elements.sessionId.addEventListener("change", () => {
+      const sessionId = currentSessionId();
+      if (sessionId) {
+        try { localStorage.setItem(activeSessionKey, sessionId); } catch (_) {}
+      }
+      refreshFlow();
+    });
+
+    try {
+      const stored = localStorage.getItem(activeSessionKey);
+      if (stored) elements.sessionId.value = stored;
+    } catch (_) {}
+    try {
+      setChatMode(localStorage.getItem(chatModeKey) || "auto");
+    } catch (_) {
+      setChatMode("auto");
+    }
+
+    loadHistory();
+    refreshFlow();
+    startFlowPolling();
+  </script>
+</body>
+</html>

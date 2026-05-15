@@ -3,15 +3,41 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT_DIR / "config"
 
-load_dotenv(ROOT_DIR / ".env")
+load_dotenv(ROOT_DIR / ".env", override=True)
+
+
+def _normalize_dotenv_keys(path: Path) -> None:
+    if not path.exists():
+        return
+    try:
+        payload = dotenv_values(path)
+    except Exception:  # noqa: BLE001
+        return
+    for raw_key, raw_value in payload.items():
+        key = str(raw_key or "").lstrip("\ufeff").strip()
+        if not key:
+            continue
+        value = "" if raw_value is None else str(raw_value)
+        os.environ[key] = value
+
+
+_normalize_dotenv_keys(ROOT_DIR / ".env")
 RUNTIME_DIR = Path(os.getenv("AUTOBOT_RUNTIME_DIR", str(ROOT_DIR / "runtime"))).resolve()
+
+
+def _setup_config_path() -> Path:
+    raw = str(os.getenv("AUTOBOT_SETUP_CONFIG_PATH", "") or "").strip()
+    if raw:
+        path = Path(raw).expanduser()
+        return path if path.is_absolute() else (ROOT_DIR / path).resolve()
+    return CONFIG_DIR / "javis_setup.json"
 
 
 def _read_json(path: Path, default: dict[str, Any]) -> dict[str, Any]:
@@ -19,6 +45,60 @@ def _read_json(path: Path, default: dict[str, Any]) -> dict[str, Any]:
         return default
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+@lru_cache(maxsize=1)
+def get_setup_config() -> dict[str, Any]:
+    payload = _read_json(_setup_config_path(), {})
+    return payload if isinstance(payload, dict) else {}
+
+
+def _deep_merge(base: dict[str, Any], override: Mapping[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(override, Mapping):
+        return dict(base)
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, Mapping) and isinstance(merged.get(key), dict):
+            merged[str(key)] = _deep_merge(dict(merged[key]), value)
+        else:
+            merged[str(key)] = value
+    return merged
+
+
+def _nested_mapping(payload: Mapping[str, Any], *keys: str) -> dict[str, Any]:
+    current: Any = payload
+    for key in keys:
+        if not isinstance(current, Mapping):
+            return {}
+        current = current.get(key)
+    return dict(current) if isinstance(current, Mapping) else {}
+
+
+def _nested_value(payload: Mapping[str, Any], *keys: str, default: Any = None) -> Any:
+    current: Any = payload
+    for key in keys:
+        if not isinstance(current, Mapping):
+            return default
+        current = current.get(key)
+    return current if current is not None else default
+
+
+def _parse_ollama_model_options(raw: Any) -> dict[str, dict[str, Any]]:
+    """Per-model /api/generate options (Ollama Modelfile-compatible keys)."""
+    if not isinstance(raw, Mapping):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for model_name, opts in raw.items():
+        if not isinstance(opts, Mapping):
+            continue
+        cleaned: dict[str, Any] = {}
+        for ok, ov in opts.items():
+            if ov is None:
+                continue
+            cleaned[str(ok)] = ov
+        if cleaned:
+            out[str(model_name)] = cleaned
+    return out
 
 
 @dataclass(frozen=True)
@@ -35,11 +115,14 @@ class Settings:
     ollama_url: str
     intent_model: str
     reasoning_model: str
+    reasoning_model_fallback: str
     fast_model: str
     coder_model: str
+    coder_model_fallback: str
     execution_enabled: bool
     max_context_files: int
     model_num_ctx: int
+    ollama_model_options: dict[str, dict[str, Any]]
     ollama_connect_timeout: float
     ollama_health_timeout: float
     ollama_warmup_timeout: int
@@ -92,34 +175,41 @@ class Settings:
     research_max_items_per_source: int
     research_timeout_seconds: int
     research_trust_env_proxy: bool
+    autonomy_enabled: bool
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    setup_cfg = get_setup_config()
+    llm_setup_cfg = _nested_mapping(setup_cfg, "llm")
     model_cfg = _read_json(
         CONFIG_DIR / "models.json",
         {
             "roles": {
-                "intent_router": "gemma4:e2b",
-                "planner_reasoner": "kimi-k2.5:cloud",
-                "fast_responder": "gemma4:e2b",
-                "coder": "kimi-k2.5:cloud",
-                "critic": "kimi-k2.5:cloud",
-                "judge": "kimi-k2.5:cloud",
-                "research_synthesizer": "kimi-k2.5:cloud",
-                "signal_triager": "gemma4:e2b",
-                "eval_grader": "kimi-k2.5:cloud",
-                "memory_manager": "gemma4:e2b",
+                "intent_router": "gemma4:26b-moe-iq3xs",
+                "planner_reasoner": "gemma4:26b-moe-iq3xs",
+                "fast_responder": "gemma4:26b-moe-iq3xs",
+                "coder": "qwen2.5-coder:14b",
+                "critic": "gemma4:26b-moe-iq3xs",
+                "judge": "gemma4:26b-moe-iq3xs",
+                "research_synthesizer": "gemma4:26b-moe-iq3xs",
+                "signal_triager": "gemma4:26b-moe-iq3xs",
+                "eval_grader": "gemma4:26b-moe-iq3xs",
+                "memory_manager": "gemma4:26b-moe-iq3xs",
+                "vision_analyst": "gemma4:e2b",
+                "vision_reasoner": "gemma4:e2b",
             },
         },
     )
+    model_cfg = _deep_merge(model_cfg, {"roles": _nested_mapping(llm_setup_cfg, "roles")})
     role_cfg = model_cfg.get("roles", {}) if isinstance(model_cfg.get("roles"), dict) else {}
     runtime_cfg = _read_json(
         CONFIG_DIR / "runtime.json",
         {
             "execution_enabled": False,
             "max_context_files": 4,
-            "model_num_ctx": 32768,
+            "model_num_ctx": 4096,
+            "ollama_model_options": {},
             "ollama_connect_timeout": 2.0,
             "ollama_health_timeout": 2.0,
             "ollama_warmup_timeout": 30,
@@ -198,6 +288,25 @@ def get_settings() -> Settings:
                 "timeout_seconds": 12,
                 "trust_env_proxy": False,
             },
+            "autonomy_enabled": True,
+        },
+    )
+    runtime_cfg = _deep_merge(
+        runtime_cfg,
+        {
+            "model_num_ctx": _nested_value(llm_setup_cfg, "num_ctx", default=runtime_cfg.get("model_num_ctx")),
+            "ollama_generation_timeout": _nested_value(
+                llm_setup_cfg,
+                "generation_timeout_seconds",
+                default=runtime_cfg.get("ollama_generation_timeout"),
+            ),
+            "model_keep_alive": _nested_value(
+                llm_setup_cfg,
+                "keep_alive",
+                default=runtime_cfg.get("model_keep_alive"),
+            ),
+            "service_host": _nested_value(setup_cfg, "api", "host", default=runtime_cfg.get("service_host")),
+            "service_port": _nested_value(setup_cfg, "api", "port", default=runtime_cfg.get("service_port")),
         },
     )
     research_cfg = runtime_cfg.get("research_sources", {}) if isinstance(runtime_cfg.get("research_sources"), dict) else {}
@@ -238,26 +347,38 @@ def get_settings() -> Settings:
         state_dir=state_dir,
         tmp_dir=tmp_dir,
         plugins_dir=plugins_dir,
-        ollama_url=os.getenv("AUTOBOT_OLLAMA_URL", "http://localhost:11434/api/generate"),
+        ollama_url=os.getenv(
+            "AUTOBOT_OLLAMA_URL",
+            str(llm_setup_cfg.get("ollama_url") or "http://127.0.0.1:11434/api/generate"),
+        ),
         intent_model=os.getenv(
             "AUTOBOT_MODEL_INTENT",
-            str(role_cfg.get("intent_router") or model_cfg.get("intent_model") or "gemma4:e2b"),
+            str(role_cfg.get("intent_router") or model_cfg.get("intent_model") or "gemma4:26b-moe-iq3xs"),
         ),
         reasoning_model=os.getenv(
             "AUTOBOT_MODEL_REASONING",
-            str(role_cfg.get("planner_reasoner") or model_cfg.get("reasoning_model") or "kimi-k2.5:cloud"),
+            str(role_cfg.get("planner_reasoner") or model_cfg.get("reasoning_model") or "gemma4:26b-moe-iq3xs"),
+        ),
+        reasoning_model_fallback=os.getenv(
+            "AUTOBOT_MODEL_REASONING_FALLBACK",
+            str(role_cfg.get("planner_reasoner_fallback") or "gemma4:26b-moe-iq3xs"),
         ),
         fast_model=os.getenv(
             "AUTOBOT_MODEL_FAST",
-            str(role_cfg.get("fast_responder") or model_cfg.get("fast_model") or "gemma4:e2b"),
+            str(role_cfg.get("fast_responder") or model_cfg.get("fast_model") or "gemma4:26b-moe-iq3xs"),
         ),
         coder_model=os.getenv(
             "AUTOBOT_MODEL_CODER",
-            str(role_cfg.get("coder") or model_cfg.get("coder_model") or "kimi-k2.5:cloud"),
+            str(role_cfg.get("coder") or model_cfg.get("coder_model") or "qwen2.5-coder:14b"),
+        ),
+        coder_model_fallback=os.getenv(
+            "AUTOBOT_MODEL_CODER_FALLBACK",
+            str(role_cfg.get("coder_fallback") or "gemma4:26b-moe-iq3xs"),
         ),
         execution_enabled=bool(runtime_cfg["execution_enabled"]),
         max_context_files=int(runtime_cfg["max_context_files"]),
         model_num_ctx=int(os.getenv("AUTOBOT_OLLAMA_NUM_CTX", runtime_cfg["model_num_ctx"])),
+        ollama_model_options=_parse_ollama_model_options(runtime_cfg.get("ollama_model_options")),
         ollama_connect_timeout=float(runtime_cfg["ollama_connect_timeout"]),
         ollama_health_timeout=float(runtime_cfg["ollama_health_timeout"]),
         ollama_warmup_timeout=int(runtime_cfg["ollama_warmup_timeout"]),
@@ -314,4 +435,5 @@ def get_settings() -> Settings:
         research_max_items_per_source=int(research_cfg.get("max_items_per_source", 3)),
         research_timeout_seconds=int(research_cfg.get("timeout_seconds", 12)),
         research_trust_env_proxy=bool(research_cfg.get("trust_env_proxy", False)),
+        autonomy_enabled=bool(os.getenv("AUTOBOT_AUTONOMY_ENABLED", runtime_cfg.get("autonomy_enabled", True))),
     )

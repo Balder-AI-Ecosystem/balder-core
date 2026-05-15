@@ -17,6 +17,8 @@ venv/
 # Local secrets
 .env
 config/credentials.json
+config/token.json
+config/javis_drive.json
 
 # Runtime-generated files
 runtime/logs/*.jsonl
@@ -40,6 +42,8 @@ runtime/state/connectors/
 runtime/tmp/*
 !runtime/tmp/.gitkeep
 runtime/models/*
+# Local Ollama blobs (OLLAMA_MODELS); do not commit multi-GB weights
+runtime/ollama_models/
 runtime/data/external_brain/evaluation/
 runtime/data/external_brain/graph_system/decision_graph/
 runtime/data/external_brain/index/
@@ -53,7 +57,9 @@ runs/
 # Generated lab artifacts
 lab/experiments/exp_*.py
 lab/experiments/*.txt
-apps/static/dashboard/
+apps/static/dashboard/*
+!apps/static/dashboard/
+!apps/static/dashboard/index.html
 
 # Scratch copies
 *.new

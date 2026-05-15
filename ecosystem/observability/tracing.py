@@ -5,11 +5,20 @@ from contextvars import ContextVar
 from typing import Any
 from uuid import uuid4
 
-from ecosystem.graph.runtime_graph import GraphRuntimeMonitor
-
-
 _trace_context: ContextVar[dict[str, Any] | None] = ContextVar("jarvis_trace_context", default=None)
 _span_context: ContextVar[list[dict[str, Any]]] = ContextVar("jarvis_span_context", default=[])
+
+_graph_monitor_singleton = None
+
+
+def _get_graph_runtime_monitor():
+    """Lazy bind to avoid import cycles during package initialization."""
+    global _graph_monitor_singleton
+    if _graph_monitor_singleton is None:
+        from ecosystem.intelligence.graph.runtime_graph import GraphRuntimeMonitor
+
+        _graph_monitor_singleton = GraphRuntimeMonitor()
+    return _graph_monitor_singleton
 
 
 def generate_trace_id(prefix: str = "trace") -> str:
@@ -41,7 +50,7 @@ def update_trace_metadata(*, flow_id: str | None = None, metadata: dict[str, Any
     if metadata:
         merged = trace_ctx.setdefault("metadata", {})
         merged.update(metadata)
-    GraphRuntimeMonitor().update_trace(
+    _get_graph_runtime_monitor().update_trace(
         trace_id=trace_ctx["trace_id"],
         flow_id=trace_ctx.get("flow_id"),
         metadata=trace_ctx.get("metadata", {}),
@@ -53,11 +62,21 @@ def complete_current_trace(*, status: str, message: str | None = None) -> None:
     trace_ctx = _trace_context.get()
     if not trace_ctx or not trace_ctx.get("trace_id"):
         return
-    GraphRuntimeMonitor().complete_trace(
+    _get_graph_runtime_monitor().complete_trace(
         trace_id=trace_ctx["trace_id"],
         status=status,
         message=message,
     )
+
+
+def _trace_requires_completion(trace_id: str) -> bool:
+    snapshot = _get_graph_runtime_monitor().snapshot()
+    if snapshot.get("active_trace_id") == trace_id:
+        return True
+    for trace in snapshot.get("recent_traces", []):
+        if trace.get("trace_id") == trace_id:
+            return str(trace.get("status") or "") == "running"
+    return False
 
 
 @contextmanager
@@ -70,6 +89,7 @@ def trace_scope(
 ):
     current = _trace_context.get()
     resolved_trace_id = trace_id or (current.get("trace_id") if current else None) or generate_trace_id(trace_kind)
+    owns_trace = not current or current.get("trace_id") != resolved_trace_id
     trace_payload = {
         "trace_id": resolved_trace_id,
         "flow_id": flow_id or (current.get("flow_id") if current else None) or "generic",
@@ -78,7 +98,7 @@ def trace_scope(
     }
     if metadata:
         trace_payload["metadata"].update(metadata)
-    GraphRuntimeMonitor().start_trace(
+    _get_graph_runtime_monitor().start_trace(
         trace_id=resolved_trace_id,
         flow_id=trace_payload["flow_id"],
         trace_kind=trace_payload["trace_kind"],
@@ -87,7 +107,13 @@ def trace_scope(
     token = _trace_context.set(trace_payload)
     try:
         yield trace_payload
+    except Exception as exc:
+        if owns_trace and _trace_requires_completion(resolved_trace_id):
+            complete_current_trace(status="error", message=str(exc) or exc.__class__.__name__)
+        raise
     finally:
+        if owns_trace and _trace_requires_completion(resolved_trace_id):
+            complete_current_trace(status="completed")
         _trace_context.reset(token)
 
 
@@ -108,7 +134,7 @@ def trace_span(node_id: str, *, label: str | None = None, metadata: dict[str, An
         "metadata": metadata or {},
     }
     token = _span_context.set(stack + [span_payload])
-    GraphRuntimeMonitor().update_trace(
+    _get_graph_runtime_monitor().update_trace(
         trace_id=trace_ctx["trace_id"],
         flow_id=trace_ctx.get("flow_id"),
         metadata=trace_ctx.get("metadata", {}),

@@ -1,0 +1,160 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(84, 110, 122, 0.16), transparent 28%),
+    linear-gradient(180deg, #f6f7f4 0%, #eceee7 100%);
+  color: #17211b;
+}
+
+.shell {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.panel {
+  width: min(100%, 640px);
+  padding: 32px;
+  border: 1px solid rgba(23, 33, 27, 0.1);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 20px 50px rgba(17, 24, 20, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4d5f52;
+}
+
+h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.lead {
+  margin: 14px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #33423a;
+}
+
+.field {
+  margin-top: 28px;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #b5c0b7;
+  border-radius: 14px;
+  font-size: 15px;
+  background: #fcfdfb;
+  color: #17211b;
+}
+
+.field input:focus {
+  outline: 2px solid rgba(57, 120, 91, 0.24);
+  border-color: #39785b;
+}
+
+.hint,
+.meta,
+.status {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: #526056;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #1f6a45;
+  color: #ffffff;
+}
+
+button.secondary {
+  background: #dce4dc;
+  color: #17211b;
+}
+
+button:hover {
+  filter: brightness(1.03);
+}
+
+.status {
+  min-height: 22px;
+  margin: 16px 0 0;
+  color: #1f6a45;
+}
+
+.status.error {
+  color: #a33434;
+}
+
+.meta {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(23, 33, 27, 0.1);
+  color: #4d5f52;
+}
+
+.meta p {
+  margin: 8px 0 0;
+}
+
+code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 24px;
+    border-radius: 18px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  button {
+    width: 100%;
+  }
+}

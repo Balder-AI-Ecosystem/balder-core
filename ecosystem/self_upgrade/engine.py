@@ -7,16 +7,17 @@ import subprocess
 import shutil
 import sys
 import time
+import os
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 from ecosystem.config import get_settings
-from ecosystem.llm.client import LLMClient
-from ecosystem.llm.models import get_model_roles
+from ecosystem.intelligence.llm_serving import LLMClient, get_model_roles
 from ecosystem.observability.events import emit_event
-from ecosystem.seaf.types import coerce_bool, coerce_float, coerce_text
+from ecosystem.intelligence.agents.types import coerce_bool, coerce_float, coerce_text
 
 
 COPY_IGNORE_NAMES = {
@@ -33,7 +34,6 @@ COPY_IGNORE_RELATIVE_PREFIXES = (
     "runtime/logs",
     "runtime/tmp",
     "runtime/models",
-    "lab/experiments",
 )
 COPY_IGNORE_FILES = {".env"}
 
@@ -134,16 +134,6 @@ class ScenarioSpec:
                 argv=[sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
                 timeout_seconds=240,
             ),
-            CommandSpec(
-                label=f"benchmark:{self.scenario_id}",
-                argv=[
-                    sys.executable,
-                    "lab/benchmarks/self_upgrade_check.py",
-                    "--scenario",
-                    self.scenario_id,
-                ],
-                timeout_seconds=120,
-            ),
         ]
 
 
@@ -161,20 +151,48 @@ def _replace_block(text: str, start_marker: str, end_marker: str, replacement: s
     return text[:start] + replacement.rstrip() + "\n\n" + text[end:].lstrip("\n")
 
 
+@contextmanager
+def _managed_workspace(run_root: Path):
+    try:
+        yield
+    except Exception:
+        if run_root.exists():
+            shutil.rmtree(run_root, ignore_errors=True)
+        raise
+
+
+_ORCHESTRATOR_PROMPT_UTILS_REL = "ecosystem/runtime/orchestrator_prompt_utils.py"
+_FORMAT_MODEL_ERROR_START = "def _format_model_error(exc: Exception) -> str:"
+
+
+def _orchestrator_prompt_utils_path(root: Path) -> Path:
+    return root / _ORCHESTRATOR_PROMPT_UTILS_REL
+
+
+def _slice_format_model_error_function(text: str) -> tuple[int, int] | None:
+    start = text.find(_FORMAT_MODEL_ERROR_START)
+    if start < 0:
+        return None
+    end = text.find("\n\ndef ", start)
+    if end < 0:
+        end = len(text)
+    return (start, end)
+
+
 def _detect_readable_model_error(root: Path) -> bool:
-    target = root / "ecosystem" / "runtime" / "orchestrator.py"
+    target = _orchestrator_prompt_utils_path(root)
     if not target.exists():
         return False
     text = target.read_text(encoding="utf-8", errors="replace")
-    start = text.find("def _format_model_error(exc: Exception) -> str:")
-    end = text.find("\n\nasync def run_lab_loop", start if start >= 0 else 0)
-    if start < 0 or end < 0:
+    bounds = _slice_format_model_error_function(text)
+    if not bounds:
         return False
+    start, end = bounds
     return _contains_non_ascii(text[start:end])
 
 
 def _apply_readable_model_error(root: Path) -> list[str]:
-    target = root / "ecosystem" / "runtime" / "orchestrator.py"
+    target = _orchestrator_prompt_utils_path(root)
     text = target.read_text(encoding="utf-8", errors="replace")
     replacement = """def _format_model_error(exc: Exception) -> str:
     detail = str(exc).strip() or exc.__class__.__name__
@@ -182,20 +200,17 @@ def _apply_readable_model_error(root: Path) -> list[str]:
         "Local model request failed or is still loading. "
         f"JARVIS chua nhan duoc phan hoi on dinh tu model cuc bo. Chi tiet: {detail}"
     )"""
-    target.write_text(
-        _replace_block(
-            text,
-            "def _format_model_error(exc: Exception) -> str:",
-            "\n\nasync def run_lab_loop",
-            replacement,
-        ),
-        encoding="utf-8",
-    )
-    return ["ecosystem/runtime/orchestrator.py"]
+    bounds = _slice_format_model_error_function(text)
+    if not bounds:
+        raise ValueError(f"Unable to locate {_FORMAT_MODEL_ERROR_START} in {target}")
+    start, end = bounds
+    new_text = text[:start] + replacement.rstrip() + "\n\n" + text[end:].lstrip("\n")
+    target.write_text(new_text, encoding="utf-8")
+    return [_ORCHESTRATOR_PROMPT_UTILS_REL]
 
 
 def _detect_readable_language_hint(root: Path) -> bool:
-    target = root / "ecosystem" / "runtime" / "orchestrator.py"
+    target = _orchestrator_prompt_utils_path(root)
     if not target.exists():
         return False
     text = target.read_text(encoding="utf-8", errors="replace")
@@ -207,7 +222,7 @@ def _detect_readable_language_hint(root: Path) -> bool:
 
 
 def _apply_readable_language_hint(root: Path) -> list[str]:
-    target = root / "ecosystem" / "runtime" / "orchestrator.py"
+    target = _orchestrator_prompt_utils_path(root)
     text = target.read_text(encoding="utf-8", errors="replace")
     marker = '"IMPORTANT: Always answer in Vietnamese'
     lines = text.splitlines()
@@ -215,7 +230,7 @@ def _apply_readable_language_hint(root: Path) -> list[str]:
         if marker in line:
             lines[index] = '        "IMPORTANT: Always answer in Vietnamese (Tieng Viet) unless the user explicitly asks for another language.",'
             target.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            return ["ecosystem/runtime/orchestrator.py"]
+            return [_ORCHESTRATOR_PROMPT_UTILS_REL]
     raise ValueError("Unable to find the Vietnamese language hint line for replacement")
 
 
@@ -226,7 +241,7 @@ SCENARIOS: tuple[ScenarioSpec, ...] = (
         title="Normalize the user-facing model error message to ASCII-safe output",
         summary="Replace the Unicode-heavy local-model error string with an ASCII-safe Vietnamese message that survives narrow console encodings.",
         rationale="This path is user-facing, low risk, isolated to one helper function, and easy to validate with an objective benchmark.",
-        allowed_paths=("ecosystem/runtime/orchestrator.py",),
+        allowed_paths=(_ORCHESTRATOR_PROMPT_UTILS_REL,),
         success_criteria=(
             "Core unit tests still pass.",
             "The dedicated self-upgrade benchmark for model error readability passes.",
@@ -240,7 +255,7 @@ SCENARIOS: tuple[ScenarioSpec, ...] = (
         title="Normalize the language hint system prompt to ASCII-safe output",
         summary="Replace the Unicode-heavy Vietnamese language hint in the orchestrator system prompt with an ASCII-safe string.",
         rationale="This is low risk and improves prompt portability, but it is less important than fixing a user-facing runtime error path.",
-        allowed_paths=("ecosystem/runtime/orchestrator.py",),
+        allowed_paths=(_ORCHESTRATOR_PROMPT_UTILS_REL,),
         success_criteria=(
             "Core unit tests still pass.",
             "The dedicated self-upgrade benchmark for prompt readability passes.",
@@ -257,6 +272,8 @@ class SafeSelfUpgradePipeline:
         self.client = client or LLMClient()
         self.timeline: list[dict[str, Any]] = []
         self.run_root: Path | None = None
+        keep_workspace = str(os.getenv("AUTOBOT_KEEP_SELF_UPGRADE_WORKSPACE", "")).strip().lower()
+        self._keep_workspace = keep_workspace in {"1", "true", "yes", "on"}
 
     async def run(self, goal: str, *, allow_promotion: bool) -> SelfUpgradeRunResult:
         run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -265,92 +282,96 @@ class SafeSelfUpgradePipeline:
         baseline_root = self.run_root / "baseline"
         candidate_root = self.run_root / "candidate"
         report_path = self.settings.outputs_dir / f"safe_self_upgrade_report_{run_id}.md"
+        try:
+            self._note("SELF_UPGRADE_START", f"Starting safe self-upgrade run {run_id}.", {"goal": goal})
+            self._prepare_workspace(snapshot_root, baseline_root, candidate_root)
 
-        self._note("SELF_UPGRADE_START", f"Starting safe self-upgrade run {run_id}.", {"goal": goal})
-        self._prepare_workspace(snapshot_root, baseline_root, candidate_root)
+            scenarios = self._discover_scenarios(snapshot_root)
+            if not scenarios:
+                review = PlanReview(
+                    approved=False,
+                    score=0.0,
+                    reasoning="No safe self-upgrade scenario was detected in the current repository snapshot.",
+                    reviewer_mode="rule_only",
+                )
+                result = SelfUpgradeRunResult(
+                    run_id=run_id,
+                    goal=goal,
+                    selected_plan=None,
+                    review=review,
+                    baseline=None,
+                    candidate=None,
+                    promotion=PromotionResult(attempted=False, success=False, reasoning=review.reasoning),
+                    timeline=self.timeline,
+                    report_path=str(report_path),
+                )
+                self._write_report(result, report_path)
+                return result
 
-        scenarios = self._discover_scenarios(snapshot_root)
-        if not scenarios:
-            review = PlanReview(
-                approved=False,
-                score=0.0,
-                reasoning="No safe self-upgrade scenario was detected in the current repository snapshot.",
-                reviewer_mode="rule_only",
+            plan = await self._build_plan(goal, scenarios)
+            review = await self._review_plan(plan, scenarios)
+            if not review.approved:
+                result = SelfUpgradeRunResult(
+                    run_id=run_id,
+                    goal=goal,
+                    selected_plan=plan,
+                    review=review,
+                    baseline=None,
+                    candidate=None,
+                    promotion=PromotionResult(attempted=False, success=False, reasoning=review.reasoning),
+                    timeline=self.timeline,
+                    report_path=str(report_path),
+                )
+                self._write_report(result, report_path)
+                return result
+
+            scenario = next(spec for spec in scenarios if spec.scenario_id == plan.scenario_id)
+            self._note(
+                "SELF_UPGRADE_APPLY_CANDIDATE",
+                f"Applying scenario '{scenario.scenario_id}' to isolated candidate workspace.",
+                {"scenario_id": scenario.scenario_id},
             )
-            result = SelfUpgradeRunResult(
-                run_id=run_id,
-                goal=goal,
-                selected_plan=None,
-                review=review,
-                baseline=None,
-                candidate=None,
-                promotion=PromotionResult(attempted=False, success=False, reasoning=review.reasoning),
-                timeline=self.timeline,
-                report_path=str(report_path),
-            )
-            self._write_report(result, report_path)
-            return result
+            scenario.apply(candidate_root)
 
-        plan = await self._build_plan(goal, scenarios)
-        review = await self._review_plan(plan, scenarios)
-        if not review.approved:
+            baseline = await self._evaluate_workspace("baseline", baseline_root, scenario.commands())
+            candidate = await self._evaluate_workspace("candidate", candidate_root, scenario.commands())
+            comparison = self._compare_results(baseline, candidate, scenario)
+
+            if not comparison["approved_for_promotion"]:
+                promotion = PromotionResult(
+                    attempted=False,
+                    success=False,
+                    reasoning=comparison["reasoning"],
+                )
+            else:
+                promotion = await self._promote_to_real_workspace(scenario, allow_promotion)
+
             result = SelfUpgradeRunResult(
                 run_id=run_id,
                 goal=goal,
                 selected_plan=plan,
                 review=review,
-                baseline=None,
-                candidate=None,
-                promotion=PromotionResult(attempted=False, success=False, reasoning=review.reasoning),
+                baseline=baseline,
+                candidate=candidate,
+                promotion=promotion,
                 timeline=self.timeline,
                 report_path=str(report_path),
             )
             self._write_report(result, report_path)
             return result
-
-        scenario = next(spec for spec in scenarios if spec.scenario_id == plan.scenario_id)
-        self._note(
-            "SELF_UPGRADE_APPLY_CANDIDATE",
-            f"Applying scenario '{scenario.scenario_id}' to isolated candidate workspace.",
-            {"scenario_id": scenario.scenario_id},
-        )
-        scenario.apply(candidate_root)
-
-        baseline = await self._evaluate_workspace("baseline", baseline_root, scenario.commands())
-        candidate = await self._evaluate_workspace("candidate", candidate_root, scenario.commands())
-        comparison = self._compare_results(baseline, candidate, scenario)
-
-        if not comparison["approved_for_promotion"]:
-            promotion = PromotionResult(
-                attempted=False,
-                success=False,
-                reasoning=comparison["reasoning"],
-            )
-        else:
-            promotion = await self._promote_to_real_workspace(scenario, allow_promotion)
-
-        result = SelfUpgradeRunResult(
-            run_id=run_id,
-            goal=goal,
-            selected_plan=plan,
-            review=review,
-            baseline=baseline,
-            candidate=candidate,
-            promotion=promotion,
-            timeline=self.timeline,
-            report_path=str(report_path),
-        )
-        self._write_report(result, report_path)
-        return result
+        finally:
+            if self.run_root is not None and self.run_root.exists() and not self._keep_workspace:
+                shutil.rmtree(self.run_root, ignore_errors=True)
 
     def _prepare_workspace(self, snapshot_root: Path, baseline_root: Path, candidate_root: Path) -> None:
         if self.run_root is None:
             raise RuntimeError("run_root is not initialized")
-        self.run_root.mkdir(parents=True, exist_ok=True)
-        self._note("SELF_UPGRADE_SNAPSHOT", "Creating isolated snapshot, baseline, and candidate workspaces.")
-        shutil.copytree(self.settings.root_dir, snapshot_root, ignore=self._copy_ignore)
-        shutil.copytree(snapshot_root, baseline_root)
-        shutil.copytree(snapshot_root, candidate_root)
+        with _managed_workspace(self.run_root):
+            self.run_root.mkdir(parents=True, exist_ok=True)
+            self._note("SELF_UPGRADE_SNAPSHOT", "Creating isolated snapshot, baseline, and candidate workspaces.")
+            shutil.copytree(self.settings.root_dir, snapshot_root, ignore=self._copy_ignore)
+            shutil.copytree(snapshot_root, baseline_root)
+            shutil.copytree(snapshot_root, candidate_root)
 
     def _copy_ignore(self, directory: str, names: list[str]) -> set[str]:
         current = Path(directory)

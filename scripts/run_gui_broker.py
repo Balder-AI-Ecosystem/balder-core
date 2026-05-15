@@ -8,8 +8,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ecosystem.config import get_settings
-from ecosystem.execution.gui_broker import GuiBrokerService
-from ecosystem.execution.software_tools import GuiToolAdapter, ToolActionRequest
+from ecosystem.domains.desktop_control import GuiBrokerService, GuiToolAdapter, ToolActionRequest
 
 
 def main() -> int:

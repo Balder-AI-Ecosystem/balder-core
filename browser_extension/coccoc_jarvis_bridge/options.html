@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JARVIS Browser Bridge Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="panel">
+        <p class="eyebrow">Local Runtime Bridge</p>
+        <h1>JARVIS Browser Bridge</h1>
+        <p class="lead">
+          Save the local runtime API key here when the runtime enables
+          <strong>AUTOBOT_API_KEY</strong>.
+        </p>
+
+        <div class="field">
+          <label for="runtime-base">Runtime base URL</label>
+          <input
+            id="runtime-base"
+            name="runtime-base"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="http://127.0.0.1:8002/browser-extension"
+          />
+          <p class="hint">
+            Allowed value currently stays on <code>127.0.0.1</code> with port
+            <code>8002</code> and path
+            <code>/browser-extension</code>.
+          </p>
+        </div>
+
+        <div class="field">
+          <label for="api-key">Runtime API key</label>
+          <input
+            id="api-key"
+            name="api-key"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste AUTOBOT_API_KEY"
+          />
+          <p class="hint">
+            Stored locally in this browser profile under
+            <code>jarvisBrowserBridgeApiKey</code>.
+          </p>
+        </div>
+
+        <div class="actions">
+          <button id="save" type="button">Save settings</button>
+          <button id="clear" type="button" class="secondary">Clear key</button>
+          <button id="reset-base" type="button" class="secondary">Reset base</button>
+        </div>
+
+        <p id="status" class="status" aria-live="polite"></p>
+
+        <div class="meta">
+          <p>Default runtime base: <code>http://127.0.0.1:8002/browser-extension</code></p>
+          <p>Reload the target tab after changing the key or runtime base if requests were already failing.</p>
+        </div>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

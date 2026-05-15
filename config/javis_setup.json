@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "profile": "local_first",
+  "llm": {
+    "provider": "ollama",
+    "ollama_url": "http://localhost:11434/api/generate",
+    "num_ctx": 4096,
+    "generation_timeout_seconds": 180,
+    "keep_alive": "30m",
+    "roles": {
+      "intent_router": "gemma4:26b-moe-iq3xs",
+      "planner_reasoner": "gemma4:26b-moe-iq3xs",
+      "planner_reasoner_fallback": "gemma4:26b-moe-iq3xs",
+      "fast_responder": "gemma4:26b-moe-iq3xs",
+      "coder": "qwen2.5-coder:14b",
+      "coder_fallback": "gemma4:26b-moe-iq3xs",
+      "critic": "gemma4:26b-moe-iq3xs",
+      "judge": "gemma4:26b-moe-iq3xs",
+      "research_synthesizer": "gemma4:26b-moe-iq3xs",
+      "signal_triager": "gemma4:26b-moe-iq3xs",
+      "eval_grader": "gemma4:26b-moe-iq3xs",
+      "memory_manager": "gemma4:26b-moe-iq3xs",
+      "vision_analyst": "gemma4:e2b",
+      "vision_reasoner": "gemma4:e2b"
+    }
+  },
+  "api": {
+    "host": "0.0.0.0",
+    "port": 8002
+  },
+  "office": {
+    "google_workspace": {
+      "client_secret_path": "config/credentials.json",
+      "google_drive": {
+        "enabled": true,
+        "auth_mode": "oauth",
+        "token_path": "runtime/state/connectors/google_workspace/drive_token.json"
+      },
+      "gmail": {
+        "enabled": true,
+        "auth_mode": "oauth",
+        "token_path": "runtime/state/connectors/google_workspace/gmail_token.json"
+      },
+      "google_calendar": {
+        "enabled": true,
+        "auth_mode": "oauth",
+        "token_path": "runtime/state/connectors/google_workspace/calendar_token.json"
+      }
+    }
+  }
+}

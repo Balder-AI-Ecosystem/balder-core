@@ -7,6 +7,16 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $runtimeConfigPath = Join-Path $repoRoot "config\runtime.json"
+$venvPythonPath = Join-Path $repoRoot "venv\Scripts\python.exe"
+
+function Resolve-PythonExe {
+    if (Test-Path $venvPythonPath) {
+        return $venvPythonPath
+    }
+    return (Get-Command python.exe -ErrorAction Stop).Source
+}
+
+$pythonExe = Resolve-PythonExe
 
 if (Test-Path $runtimeConfigPath) {
     $runtimeConfig = Get-Content $runtimeConfigPath -Raw | ConvertFrom-Json
@@ -36,9 +46,9 @@ try {
 
 Push-Location $repoRoot
 try {
-    & python -m ecosystem.runtime.bootstrap --reason "cli_start" | Out-Null
+    & $pythonExe -m ecosystem.runtime.bootstrap --reason "cli_start" | Out-Null
 } finally {
     Pop-Location
 }
 
-python -m uvicorn apps.api:app --host $ListenHost --port $Port
+& $pythonExe -m uvicorn apps.api:app --host $ListenHost --port $Port

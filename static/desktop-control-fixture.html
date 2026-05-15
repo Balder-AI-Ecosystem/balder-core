@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Desktop Control Fixture</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 32px;
+      max-width: 720px;
+      color: #1f2937;
+    }
+    label {
+      display: block;
+      margin-top: 14px;
+      font-weight: 700;
+    }
+    input, select {
+      box-sizing: border-box;
+      display: block;
+      margin-top: 6px;
+      padding: 9px 10px;
+      width: 320px;
+      border: 1px solid #9ca3af;
+      border-radius: 4px;
+    }
+    button {
+      margin-top: 18px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 4px;
+      background: #0f766e;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #status {
+      margin-top: 18px;
+      padding: 10px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+    }
+  </style>
+</head>
+<body>
+  <h1>Desktop Control Registration Fixture</h1>
+  <p>This page is local and safe for JARVIS desktop-control testing.</p>
+  <button id="continue-top" type="button">Continue</button>
+  <form id="registration-form">
+    <label for="full-name">Full name</label>
+    <input id="full-name" name="full_name" autocomplete="off" required>
+
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="off" required>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required>
+
+    <label for="country">Country</label>
+    <select id="country" name="country">
+      <option value="">Choose country</option>
+      <option value="Vietnam">Vietnam</option>
+      <option value="Thailand">Thailand</option>
+    </select>
+
+    <button id="create-account" type="submit">Create account</button>
+    <button id="continue-bottom" type="button">Continue</button>
+  </form>
+  <div id="status">Status: waiting for input.</div>
+  <script>
+    document.getElementById("registration-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      document.getElementById("status").textContent = "Status: Account created successfully for " + document.getElementById("email").value;
+    });
+  </script>
+</body>
+</html>

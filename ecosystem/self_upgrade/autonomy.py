@@ -9,19 +9,16 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from ecosystem.config import get_settings
-from ecosystem.evals import EvalRegistry, EvalRunner
-from ecosystem.execution.lab_runtime import LabRuntimeInspector
-from ecosystem.governance import PromotionGate
-from ecosystem.hardware import HardwareProfiler
-from ecosystem.llm.client import LLMClient
-from ecosystem.llm.models import get_model_roles
+from ecosystem.governance_layer.policies import PromotionGate
+from ecosystem.domains.hardware import HardwareProfiler
+from ecosystem.intelligence.llm_serving import LLMClient, ServingPolicyBuilder, get_model_roles
 from ecosystem.observability.events import emit_event
 from ecosystem.research.method_registry import MethodRegistryManager
 from ecosystem.research import ResearchPulseManager
 from ecosystem.runtime.context_budget import ContextBudgetManager
 from ecosystem.self_upgrade.self_audit import SelfAuditManager
 from ecosystem.self_upgrade.engine import SCENARIOS, SafeSelfUpgradePipeline, SelfUpgradeRunResult
-from ecosystem.serving import ServingPolicyBuilder
+from ecosystem.skills import inspect_lab_runtime
 
 
 MODEL_SIZE_RE = re.compile(r"(\d+(?:\.\d+)?)b", re.IGNORECASE)
@@ -98,8 +95,6 @@ class AutonomyCycleResult:
     world_promotion_manifest_path: str | None = None
     knowledge_gap_backlog_path: str | None = None
     lab_runtime_path: str | None = None
-    eval_registry_path: str | None = None
-    eval_run_path: str | None = None
     promotion_decision_path: str | None = None
     compute_profile_path: str | None = None
     model_role_registry_path: str | None = None
@@ -127,9 +122,11 @@ class AutonomousEvolutionManager:
             detail="Assessing runtime compute profile and LAB readiness.",
         )
         try:
-            lab_runtime, lab_runtime_path = LabRuntimeInspector().inspect(
+            lab_runtime, lab_runtime_path = inspect_lab_runtime(
                 requested_mode=self.settings.lab_sandbox_mode,
                 docker_image=self.settings.lab_docker_image,
+                state_dir=self.settings.state_dir,
+                outputs_dir=self.settings.outputs_dir,
             )
             profile = self._assess_profile(lab_runtime)
             hardware_profile, compute_profile_path = HardwareProfiler().assess(
@@ -138,7 +135,6 @@ class AutonomousEvolutionManager:
             )
             role_registry, model_role_registry_path, serving_policy, serving_policy_path = ServingPolicyBuilder().build(hardware_profile)
             context_budgets, context_budget_path = ContextBudgetManager().build()
-            eval_registry_path = EvalRegistry().write_default()
             emit_event(
                 "progress",
                 {
@@ -159,7 +155,6 @@ class AutonomousEvolutionManager:
                     "model_role_registry": model_role_registry_path,
                     "serving_policy": serving_policy_path,
                     "context_budget": context_budget_path,
-                    "eval_registry": eval_registry_path,
                 },
             )
         except Exception as exc:
@@ -270,7 +265,6 @@ class AutonomousEvolutionManager:
             raise
 
         self_upgrade_report_path: str | None = None
-        eval_run_path: str | None = None
         promotion_decision_path: str | None = None
         selected_candidate_id = "none"
         self._notify_workflow_step(
@@ -301,18 +295,10 @@ class AutonomousEvolutionManager:
                 self_upgrade_report_path = upgrade_result.report_path
                 if upgrade_result.selected_plan is not None:
                     selected_candidate_id = f"scenario:{upgrade_result.selected_plan.scenario_id}"
-                eval_run, eval_run_path = EvalRunner().evaluate_self_upgrade(
-                    run_id=run_id,
-                    candidate_id=selected_candidate_id,
-                    review=upgrade_result.review,
-                    baseline=upgrade_result.baseline,
-                    candidate=upgrade_result.candidate,
-                    promotion=upgrade_result.promotion,
-                )
                 promotion_decision, promotion_decision_path = PromotionGate().decide(
                     run_id=run_id,
                     candidate_id=selected_candidate_id,
-                    eval_run=eval_run,
+                    eval_run=None,
                     allow_promotion=allow_promotion,
                     promotion=upgrade_result.promotion,
                 )
@@ -321,10 +307,9 @@ class AutonomousEvolutionManager:
                     {
                         "step": "EVAL_GOVERNANCE",
                         "message": (
-                            f"Evaluation and promotion gate completed for {selected_candidate_id} "
+                            f"Promotion gate completed for {selected_candidate_id} "
                             f"with verdict {promotion_decision.verdict}."
                         ),
-                        "eval_run_path": eval_run_path,
                         "promotion_decision_path": promotion_decision_path,
                     },
                 )
@@ -359,7 +344,6 @@ class AutonomousEvolutionManager:
                 detail="Upgrade/research decision completed.",
                 output_artifacts={
                     "self_upgrade_report": self_upgrade_report_path,
-                    "eval_run": eval_run_path,
                     "promotion_decision": promotion_decision_path,
                     "research_agenda": research_agenda_path,
                 },
@@ -437,8 +421,6 @@ class AutonomousEvolutionManager:
                     "rejected_count": pulse_result.rejected_count,
                 },
                 eval_governance={
-                    "eval_registry_path": eval_registry_path,
-                    "eval_run_path": eval_run_path,
                     "promotion_decision_path": promotion_decision_path,
                     "canary_state_path": promotion_decision.canary_state_path,
                     "promotion_verdict": promotion_decision.verdict,
@@ -513,8 +495,6 @@ class AutonomousEvolutionManager:
             world_promotion_manifest_path=pulse_result.promotion_manifest_path,
             knowledge_gap_backlog_path=pulse_result.gap_backlog_path,
             lab_runtime_path=lab_runtime_path,
-            eval_registry_path=eval_registry_path,
-            eval_run_path=eval_run_path,
             promotion_decision_path=promotion_decision_path,
             compute_profile_path=compute_profile_path,
             model_role_registry_path=model_role_registry_path,
@@ -535,9 +515,11 @@ class AutonomousEvolutionManager:
 
     def _assess_profile(self, lab_runtime=None) -> PhysicalProfile:
         if lab_runtime is None:
-            lab_runtime, _ = LabRuntimeInspector().inspect(
+            lab_runtime, _ = inspect_lab_runtime(
                 requested_mode=self.settings.lab_sandbox_mode,
                 docker_image=self.settings.lab_docker_image,
+                state_dir=self.settings.state_dir,
+                outputs_dir=self.settings.outputs_dir,
             )
         roles = get_model_roles()
         sandbox_mode = lab_runtime.effective_mode
@@ -581,7 +563,11 @@ class AutonomousEvolutionManager:
                     ),
                 )
             )
-        if profile.reasoning_billions < 8.0 and not self._is_remote_cloud_model(profile.reasoning_model):
+        if (
+            profile.docker_ready
+            and profile.reasoning_billions < 8.0
+            and not self._is_remote_cloud_model(profile.reasoning_model)
+        ):
             deferred.append(
                 DeferredUpgrade(
                     upgrade_id="larger_reasoning_model",
@@ -591,7 +577,11 @@ class AutonomousEvolutionManager:
                     rationale=f"Current reasoning model '{profile.reasoning_model}' is estimated at {profile.reasoning_billions:g}B, which is below the threshold for broad architectural self-refactoring.",
                 )
             )
-        if profile.coder_billions < 32.0 and not self._is_remote_cloud_model(profile.coder_model):
+        if (
+            profile.docker_ready
+            and profile.coder_billions < 32.0
+            and not self._is_remote_cloud_model(profile.coder_model)
+        ):
             deferred.append(
                 DeferredUpgrade(
                     upgrade_id="larger_coder_model",

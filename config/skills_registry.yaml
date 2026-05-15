@@ -1,0 +1,87 @@
+skills:
+  # Paths support env var expansion: set AUTOBOT_SKILLS_ROOT=D:\Autobot to use ${AUTOBOT_SKILLS_ROOT} prefix.
+  # Fallback: literal paths remain valid if AUTOBOT_SKILLS_ROOT is not set.
+  - name: skill-office-mail
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-office-mail
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-office-mail\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-office-calendar
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-office-calendar
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-office-calendar\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-office-reminder
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-office-reminder
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-office-reminder\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-office-docs
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-office-docs
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-office-docs\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-lab
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-lab
+    mode: service
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-lab\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-web-research
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-web-research
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-web-research\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-web-browser
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-web-browser
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-web-browser\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-browser-session
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-browser-session
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-browser-session\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-memory-recall
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-memory-recall
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-memory-recall\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-navigation-memory
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-navigation-memory
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-navigation-memory\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-google-workspace
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-google-workspace
+    mode: local_plugin
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-google-workspace\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-voice-pipeline
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-voice-pipeline
+    mode: service
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-voice-pipeline\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-channel-telegram
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-channel-telegram
+    mode: service
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-channel-telegram\skill.yaml
+    core_api: ">=1.0,<2.0"
+  - name: skill-channel-zalo
+    path: ${AUTOBOT_SKILLS_ROOT}\skill-channel-zalo
+    mode: service
+    enabled: true
+    manifest: ${AUTOBOT_SKILLS_ROOT}\skill-channel-zalo\skill.yaml
+    core_api: ">=1.0,<2.0"

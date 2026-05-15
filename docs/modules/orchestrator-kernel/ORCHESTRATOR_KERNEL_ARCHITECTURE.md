@@ -8,7 +8,7 @@ Mục tiêu rất rõ ràng:
 
 - có thể thêm module bằng cơ chế đăng ký
 - kernel không cần chỉnh sửa ad hoc cho từng lane mới
-- chat, LAB, browser, memory và connectors đều tích hợp qua cùng một control contract
+- chat, skill, browser, memory và connectors đều tích hợp qua cùng một control contract
 
 ## Vai trò của kernel
 
@@ -17,7 +17,7 @@ Kernel là bộ điều phối gốc duy nhất.
 Kernel sở hữu:
 
 - chuẩn hóa đầu vào request
-- định tuyến capability
+- định tuyến tool/capability contract
 - vòng đời task và workflow
 - kiểm tra policy
 - phát health và event
@@ -54,6 +54,7 @@ Ví dụ hình dạng tối thiểu:
 {
   "task_id": "string",
   "task_type": "chat.respond|lab.run|browser.click|connector.read",
+  "tool": "string|null",
   "capability": "string",
   "target": "string|null",
   "parameters": {},
@@ -66,6 +67,8 @@ Ví dụ hình dạng tối thiểu:
   "workflow_id": "string|null"
 }
 ```
+
+`tool` la field dich cho core-skill execution. Trong giai doan chuyen doi, `capability` co the ton tai song song de adapter map sang runtime hien tai.
 
 ## Contract của task result
 
@@ -135,10 +138,10 @@ Kernel nên nạp module thông qua một lớp registry.
 Trách nhiệm của registry:
 
 - nạp manifest
-- kiểm tra capability
-- phân giải handler cho một capability
+- kiểm tra tool/capability catalog
+- phân giải handler cho một tool/capability
 - từ chối module không hợp lệ
-- cung cấp danh mục health và capability
+- cung cấp danh mục health va tool
 
 Registry không được tự thực thi business logic.
 
@@ -149,6 +152,7 @@ Kernel định tuyến theo thứ tự:
 1. chuẩn hóa request
 2. áp dụng policy gate
 3. phân giải capability
+3a. neu dang o compatibility mode, map `tool -> capability`
 4. chọn module handler
 5. thực thi module
 6. thu thập kết quả
@@ -160,6 +164,33 @@ Kernel không nên định tuyến theo:
 - đường dẫn file
 - đường dẫn import module
 - chuỗi if/else tùy tiện cho từng lane
+
+### Pilot đang hoạt động: route contract theo lane
+
+Từ 2026-04-19, các lane chính bắt đầu được kéo về mô hình gần với contract đích:
+
+1. Web lane:
+`route_turn_surface()` chỉ quyết định turn có vào web lane hay không; `plan_web_route()` trong `ecosystem/runtime/web_route_contract.py` trả `WebRouteEnvelope`; `try_handle_navigation_turn()` chỉ dispatch theo endpoint.
+
+2. Office lane:
+`matches_office_turn()` vẫn là gate bề mặt, nhưng `plan_office_route()` trong `ecosystem/runtime/office_route_contract.py` chọn endpoint cuối như `office.email_triage`, `office.create_calendar_event`, `office.followup.draft_reply`, `office.send_email`; `try_handle_office_turn()` chỉ dispatch theo endpoint đó.
+
+3. Desktop lane:
+`route_turn_surface()` dùng `plan_desktop_route()` trong `ecosystem/domains/desktop/desktop_route_contract.py` để chuẩn hóa intent desktop thành endpoint như `desktop.browser.open_url`, `desktop.window.focus`, `desktop.input.type`, rồi vẫn giữ `DesktopActionPlan` cho execution path hiện tại.
+
+Ví dụ endpoint web hiện có:
+
+- `web.search.news`
+- `web.read.current_page`
+- `web.read.target`
+- `web.interaction.perform`
+- `web.workflow.run`
+- `web.memory.save_destination`
+- `web.memory.save_preferred_site`
+
+Điểm quan trọng: phần handler không được tự suy diễn lại lane hoặc endpoint một lần nữa. Khi route envelope đã có `endpoint`, handler chỉ làm validation tối thiểu và thực thi.
+
+Voi skill repo tach rieng, handler cua core nen duoc hieu la adapter boundary; core khong nen xem request `capability/parameters` hien tai la giao tiep cuoi cung.
 
 ## Mô hình health
 
@@ -225,6 +256,8 @@ Nếu một module yêu cầu chỉnh sửa kernel vượt quá phần định t
 
 ## Ánh xạ với repo hiện tại
 
+**Cập nhật đường dẫn (2026-04-18):** các package legacy (`ecosystem/execution`, `ecosystem/memory`, `ecosystem/registry`, …) đã gỡ; implementation nằm dưới `ecosystem/domains/*`, `ecosystem/governance_layer/*`, v.v. Chi tiết: `docs/architecture/legacy-import-compatibility.md`.
+
 Ánh xạ hiện tại có khả năng như sau:
 
 - gói contract dùng chung đã triển khai:
@@ -232,8 +265,12 @@ Nếu một module yêu cầu chỉnh sửa kernel vượt quá phần định t
 - các kernel helper module đã tách:
   - `ecosystem/runtime/kernel_router.py`
   - `ecosystem/runtime/navigation_router.py`
+  - `ecosystem/runtime/web_route_contract.py`
+    - planner contract riêng cho web lane
+    - trả `WebRouteEnvelope` có endpoint cuối cho read/search/interaction/workflow/save
+    - giữ preflight deterministic tối thiểu cho các request web machine-parseable, còn trường hợp mơ hồ dùng fast Gemma route model
   - `ecosystem/runtime/turn_handlers.py`
-    - turn handler điều hướng short-circuit
+    - endpoint dispatcher cho web lane sau khi nhận `WebRouteEnvelope`
     - bộ điều phối phản hồi desktop/self/gate
     - bộ điều phối nhánh thực thi lab và trả lời tổng quát
     - hoàn tất turn kernel cho luồng hội tụ history/result/event
@@ -252,40 +289,40 @@ Nếu một module yêu cầu chỉnh sửa kernel vượt quá phần định t
   - `ecosystem/runtime/task_lifecycle.py`
   - `ecosystem/runtime/workflow_engine.py`
 - khu vực registry ứng viên:
-  - `ecosystem/registry/tool_contract.py`
-  - `ecosystem/registry/module_registry.py`
+  - `ecosystem/governance_layer/tool_registry/tool_contract.py`
+  - `ecosystem/governance_layer/tool_registry/module_registry.py`
 - khu vực execution module ứng viên:
-  - `ecosystem/execution/module.py`
+  - `ecosystem/domains/ai_lab/module.py`
     - bề mặt `ExecutionLabModule` ổn định cho thực thi tool action
     - công bố manifest + health snapshot cho ranh giới execution-lab
     - bề mặt phân phối mục tiêu LAB được kernel và navigation handler sử dụng
-  - `ecosystem/execution/software_tools.py`
+  - `ecosystem/domains/desktop_control/software_tools.py`
 - khu vực browser automation submodule ứng viên:
-  - `ecosystem/execution/browser_module.py`
+  - `ecosystem/domains/desktop_control/browser_module.py`
     - bề mặt lane browser tổng hợp cho health của extension/debug/gui broker
     - manifest browser automation chuyên biệt và runtime snapshot
-    - trạng thái browser trên API/dashboard hiện ưu tiên phụ thuộc vào đây
+    - trạng thái browser tren API/operator surface hien uu tien phu thuoc vao day
     - dependency thực thi cho browser/gui adapter hiện được chia sẻ từ module này vào `ToolActionManager`
-  - `ecosystem/execution/browser_extension.py`
-  - `ecosystem/execution/browser_debug.py`
-  - `ecosystem/execution/gui_broker.py`
+  - `ecosystem/domains/desktop_control/browser_extension.py`
+  - `ecosystem/domains/desktop_control/browser_debug.py`
+  - `ecosystem/domains/desktop_control/gui_broker.py`
 - khu vực chat module ứng viên:
   - `apps/api.py`
   - `apps/cli.py`
-  - `ecosystem/cognition/*`
+  - `ecosystem/kernel/intent/`
 - khu vực memory module ứng viên:
-  - `ecosystem/memory/module.py`
+  - `ecosystem/domains/memory/module.py`
     - `MemoryKnowledgeModule` hiện sở hữu bootstrap ranh giới memory cho history, knowledge base và navigation memory
     - thiết lập turn trong kernel có thể phụ thuộc module này mà không phải truy cập trực tiếp constructor memory
     - luồng kernel đang hoạt động hiện định tuyến lưu/đọc history, retrieval recovery và grounding qua module này
     - navigation save/read/interaction/workflow parsing hiện ủy quyền vào đây trước khi đi tới `NavigationMemory`
-  - `ecosystem/memory/*`
+  - `ecosystem/domains/memory/*`
 - khu vực connectors module ứng viên:
-  - `ecosystem/connectors/module.py`
+  - `ecosystem/domains/connectors/module.py`
     - `ConnectorsModule` hiện sở hữu bề mặt tổng hợp cho lane connector
     - thao tác snapshot, refresh và OAuth của Google Workspace hiện được định tuyến qua module này trước tiên
     - API và tool execution hiện dùng cùng một connector owner thay vì tạo các điểm vào manager song song
-  - `ecosystem/connectors/google_workspace.py`
+  - `ecosystem/domains/connectors/google_workspace.py`
 - khu vực research-self-evolution module ứng viên:
   - `ecosystem/evolution/module.py`
     - `ResearchSelfEvolutionModule` hiện sở hữu bề mặt lane tổng hợp cho research, self-audit, self-upgrade và autonomy-cycle handoff
@@ -293,14 +330,14 @@ Nếu một module yêu cầu chỉnh sửa kernel vượt quá phần định t
     - các bề mặt đọc runtime/API có thể kiểm tra lane mà không cần truy cập vào từng manager research hoặc self-upgrade
   - `ecosystem/research/*`
   - `ecosystem/self_upgrade/*`
-  - `ecosystem/seaf/*`
+  - `ecosystem/intelligence/agents/*`
 - khu vực control-plane module ứng viên:
-  - `ecosystem/control_plane/module.py`
+  - `ecosystem/governance_layer/tool_registry/control_plane.py`
     - `ControlPlaneModule` hiện tổng hợp các bề mặt đọc governance, observability, serving, config và self-model
     - debug API/runtime hiện đọc trạng thái control-plane qua một bề mặt module dùng chung
-  - `ecosystem/governance/*`
+  - `ecosystem/governance_layer/*`
   - `ecosystem/observability/*`
-  - `ecosystem/serving/*`
+  - `ecosystem/intelligence/llm_serving/*`
   - `ecosystem/config/*`
 
 ## Tiêu chí hoàn tất
@@ -312,3 +349,80 @@ Kiến trúc kernel chỉ được xem là hiện thực khi:
 3. nhóm health và failure category được dùng chung
 4. workflow và task lifecycle vẫn được tập trung
 5. các module không còn gọi trực tiếp lẫn nhau
+# Cap nhat 2026-05-02 - routing contract runtime hien tai
+
+Trang thai hien tai cua kernel/orchestrator:
+
+- `ecosystem/domains/action_router/balder_v5_router.py` tao `BalderV5RoutePlan` bang Python serializer.
+- `route_turn_surface()` van chon surface theo contract hien co.
+- `TurnSurfaceDecision.to_metadata()` xuat `balder_route_plan`, `balder_intent_class`, `balder_capability_group`, `balder_endpoint`.
+- `TurnRoutingSnapshot` luu `turn_routing.balder_route_plan`.
+- `ecosystem/runtime/orchestrator.py` merge route metadata vao ket qua handler da xu ly, de response API va dashboard khong mat routing evidence khi Office/Web handler return som.
+
+Office route test qua dashboard/API ngay 2026-05-02:
+
+```text
+email send      -> action_surface=office, capability=office.email, endpoint=email.send
+drive report    -> action_surface=office, capability=office.drive, endpoint=drive.search
+calendar agenda -> action_surface=office, capability=office.calendar, endpoint=calendar.read
+```
+
+Routing pass. Execution Office hien bi chan o Google Workspace connector readiness:
+`Google token refresh failed with HTTP 400` cho Drive/Calendar, va email send van dung control gate confirmation cho side effect.
+
+# Cap nhat 2026-05-02 - canonical route metadata overwrite
+
+Orchestrator hien ghi de route metadata top-level bang `TurnSurfaceDecision.to_metadata()` thay vi `setdefault`. Ly do: Office handler co the tra ve metadata legacy nhu `routing_source=office_router`, trong khi decision thuc te da duoc chon boi Balder V5.
+
+Contract hien tai:
+
+- execution action van do handler quyet dinh, vi du `office_compose_document`
+- route metadata top-level do action router quyet dinh
+- `turn_routing` la diagnostic source day du
+
+Smoke test dashboard/API sau restart `runtime-0bb553680c01`:
+
+```text
+email composite          -> routing_source=balder_v5_router, action=office_email_triage_draft_reply
+drive/calendar composite -> routing_source=balder_v5_router, action=office_drive_calendar_meeting_prep
+document compose         -> routing_source=balder_v5_router, action=office_compose_document
+```
+
+Ket qua nay xac nhan kernel dang dung Balder V5 lam canonical Office route source, con JARVIS orchestrator van giu execution, control gate va trace.
+
+# Cap nhat 2026-05-03 - route cleanup hien tai
+
+Trang thai route hien tai khong con dung mo ta fallback cu nua. Source of truth:
+
+- `ecosystem/domains/action_router/reducer.py`
+- `ecosystem/domains/action_router/surfaces.py`
+- `ecosystem/domains/action_router/route_envelope.py`
+- `ecosystem/runtime/orchestrator.py`
+
+Quy tac hien tai:
+
+1. `reduce_route()` la route authority duy nhat.
+2. `surfaces.py` la shim thu signal roi build `TurnSurfaceDecision`.
+3. `RouteEnvelope` la contract canonical xuong office/web handlers.
+4. `orchestrator` khong con fallback cheo `office -> web` hoac `web -> office`.
+5. Neu route can execution ma handler miss, runtime tra
+   `route_dispatch_failed` thay vi roi xuong chat/reasoning.
+
+Dieu nay co nghia:
+
+- `secondary_surfaces` trong snapshot chi con gia tri telemetry.
+- `try_handle_office_turn()` va `try_handle_navigation_turn()` phai ton trong
+  envelope hop le thay vi planner lai lane.
+- Route truth nam o action router, khong nam o orchestrator.
+
+Test route hien tai da duoc gom vao:
+
+- `tests/routing/core/`
+- `tests/routing/runtime/`
+- `tests/routing/contracts/`
+
+Lenh xac nhan:
+
+```text
+python -m pytest tests/routing/core tests/routing/runtime tests/routing/contracts -q
+```

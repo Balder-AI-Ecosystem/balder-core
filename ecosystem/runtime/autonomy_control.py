@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ecosystem.config import get_settings
 from ecosystem.evolution import ResearchSelfEvolutionModule
-from ecosystem.evals import AutonomyOutcomeGradeRunner
 from ecosystem.observability.events import emit_event
 from ecosystem.observability.tracing import generate_trace_id, trace_scope
 from ecosystem.runtime.autonomy_lifecycle import (
@@ -102,10 +101,6 @@ class AutonomyRunController:
         self.history_path = self.state_dir / "autonomy_run_history.jsonl"
         self.preflight = RuntimePreflightManager(state_dir=self.state_dir)
         self.workflow_engine = AutonomyWorkflowEngine(state_dir=self.state_dir)
-        self.autonomy_outcome_runner = AutonomyOutcomeGradeRunner(
-            state_dir=self.state_dir,
-            outputs_dir=settings.outputs_dir,
-        )
         self.research_self_evolution_module = research_self_evolution_module or ResearchSelfEvolutionModule(
             settings=settings,
             state_dir=self.state_dir,
@@ -785,5 +780,3 @@ class AutonomyRunController:
         self.history_path.parent.mkdir(parents=True, exist_ok=True)
         with self.history_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
-        with contextlib.suppress(Exception):
-            self.autonomy_outcome_runner.run()

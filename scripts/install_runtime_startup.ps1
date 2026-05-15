@@ -7,6 +7,16 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $serviceScript = Join-Path $repoRoot "scripts\run_runtime_service.ps1"
+$venvPythonPath = Join-Path $repoRoot "venv\Scripts\python.exe"
+
+function Resolve-PythonExe {
+    if (Test-Path $venvPythonPath) {
+        return $venvPythonPath
+    }
+    return (Get-Command python.exe -ErrorAction Stop).Source
+}
+
+$pythonExe = Resolve-PythonExe
 
 Push-Location $repoRoot
 try {
@@ -14,7 +24,7 @@ try {
     if ($Public) {
         $arguments += "--public"
     }
-    & python @arguments
+    & $pythonExe @arguments
     if ($RunNow) {
         Start-Process -FilePath "powershell.exe" `
             -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $serviceScript) `

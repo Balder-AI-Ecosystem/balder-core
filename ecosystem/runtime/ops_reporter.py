@@ -228,11 +228,8 @@ class RuntimeOpsReporter:
             f"- Preflight status: `{snapshot.get('health', {}).get('preflight_status')}`",
             f"- Watchdog status: `{snapshot.get('health', {}).get('watchdog_status')}`",
             f"- Autonomy lifecycle: `{snapshot.get('health', {}).get('autonomy_lifecycle_status')}`",
-            f"- Capability matrix: `{snapshot.get('health', {}).get('capability_matrix_status')}`",
-            f"- Soak status: `{snapshot.get('health', {}).get('soak_status')}`",
+            f"- LAB benchmarks: `{snapshot.get('health', {}).get('lab_benchmarks_status')}`",
             f"- Canary status: `{snapshot.get('health', {}).get('canary_status')}`",
-            f"- Office flow regression: `{snapshot.get('health', {}).get('office_flow_regression_status')}`",
-            f"- Desktop control flow: `{snapshot.get('health', {}).get('desktop_control_flow_status')}`",
             f"- Desktop confirmation expired (24h): `{snapshot.get('health', {}).get('desktop_confirmation_expired_24h')}`",
             f"- Desktop safety events (24h): `{self._format_desktop_safety_events(snapshot.get('desktop_control', {}))}`",
             f"- Autonomy mode: `{snapshot.get('autonomy', {}).get('final_mode')}`",
@@ -257,10 +254,7 @@ class RuntimeOpsReporter:
             f"- Scheduler running: `{snapshot.get('health', {}).get('scheduler_running')}`",
             f"- Maintenance window: `{snapshot.get('health', {}).get('maintenance_window_label')}`",
             f"- Cooldown until: `{snapshot.get('health', {}).get('autonomy_cooldown_until')}`",
-            f"- Capability matrix: `{snapshot.get('health', {}).get('capability_matrix_status')}`",
-            f"- Soak status: `{snapshot.get('health', {}).get('soak_status')}`",
-            f"- Office flow regression: `{snapshot.get('health', {}).get('office_flow_regression_status')}`",
-            f"- Desktop control flow: `{snapshot.get('health', {}).get('desktop_control_flow_status')}`",
+            f"- LAB benchmarks: `{snapshot.get('health', {}).get('lab_benchmarks_status')}`",
             f"- Desktop confirmation expired (24h): `{snapshot.get('health', {}).get('desktop_confirmation_expired_24h')}`",
             f"- Desktop safety events (24h): `{self._format_desktop_safety_events(snapshot.get('desktop_control', {}))}`",
             f"- Daily ops overdue: `{snapshot.get('runtime_ops_reports', {}).get('daily_overdue')}`",
@@ -355,11 +349,7 @@ class RuntimeOpsReporter:
         runtime_watchdog = self._read_json(self.state_dir / "runtime_watchdog_status.json", {})
         autonomy_lifecycle = self._read_json(self.state_dir / "latest_autonomy_lifecycle.json", {})
         runtime_service = self._read_json(self.state_dir / "runtime_service_status.json", {})
-        capability_matrix = self._read_json(self.state_dir / "latest_capability_matrix.json", {})
-        soak_run = self._read_json(self.state_dir / "latest_soak_run.json", {})
         governance_canary = self._read_json(self.state_dir / "latest_canary_state.json", {})
-        office_flow_regression = self._read_json(self.state_dir / "latest_office_flow_regression.json", {})
-        desktop_control_flow = self._read_json(self.state_dir / "latest_desktop_control_flow.json", {})
         autonomy_policy = self._read_json(self.state_dir / "autonomy_policy_state.json", {})
         events = read_recent_events(limit=120)
         desktop_confirmation_metrics = self._desktop_confirmation_metrics(datetime.now(timezone.utc))
@@ -372,8 +362,6 @@ class RuntimeOpsReporter:
             "research_agenda_path": autonomy_state.get("research_agenda_path"),
             "self_upgrade_report_path": autonomy_state.get("self_upgrade_report_path"),
             "backlog_path": autonomy_state.get("backlog_path"),
-            "office_flow_regression_report_path": office_flow_regression.get("report_path"),
-            "desktop_control_flow_report_path": desktop_control_flow.get("report_path"),
         }
 
         return {
@@ -384,11 +372,8 @@ class RuntimeOpsReporter:
                 "preflight_status": runtime_preflight.get("operational_status") or runtime_preflight.get("overall_status"),
                 "watchdog_status": runtime_watchdog.get("status", "unknown"),
                 "autonomy_lifecycle_status": autonomy_lifecycle.get("verification_status", "missing"),
-                "capability_matrix_status": capability_matrix.get("overall_status", "unknown"),
-                "soak_status": soak_run.get("overall_status", "unknown"),
+                "lab_benchmarks_status": "retired",
                 "canary_status": governance_canary.get("status", "idle"),
-                "office_flow_regression_status": office_flow_regression.get("overall_status", "unknown"),
-                "desktop_control_flow_status": desktop_control_flow.get("overall_status", "unknown"),
                 "desktop_confirmation_expired_24h": desktop_confirmation_metrics.get("expired_count_24h", 0),
                 "maintenance_window_label": autonomy_policy.get("maintenance_window_label"),
                 "autonomy_cooldown_until": autonomy_policy.get("cooldown_until"),
@@ -413,11 +398,7 @@ class RuntimeOpsReporter:
                 runtime_preflight=runtime_preflight,
                 runtime_watchdog=runtime_watchdog,
                 runtime_service=runtime_service,
-                capability_matrix=capability_matrix,
-                soak_run=soak_run,
                 governance_canary=governance_canary,
-                office_flow_regression=office_flow_regression,
-                desktop_control_flow=desktop_control_flow,
                 desktop_confirmation_metrics=desktop_confirmation_metrics,
                 error_sources=error_sources,
                 recent_events=events,
@@ -431,11 +412,7 @@ class RuntimeOpsReporter:
         runtime_preflight: dict[str, Any],
         runtime_watchdog: dict[str, Any],
         runtime_service: dict[str, Any],
-        capability_matrix: dict[str, Any],
-        soak_run: dict[str, Any],
         governance_canary: dict[str, Any],
-        office_flow_regression: dict[str, Any],
-        desktop_control_flow: dict[str, Any],
         desktop_confirmation_metrics: dict[str, Any],
         error_sources: int,
         recent_events: list[dict[str, Any]],
@@ -476,57 +453,12 @@ class RuntimeOpsReporter:
                 }
             )
 
-        if str(capability_matrix.get("overall_status") or "") == "degraded":
-            items.append(
-                {
-                    "severity": "medium",
-                    "title": "Capability matrix is degraded",
-                    "detail": "One or more runtime capability suites are failing.",
-                }
-            )
-
-        soak_status = str(soak_run.get("overall_status") or "")
-        if soak_status in {"degraded", "unknown", ""}:
-            items.append(
-                {
-                    "severity": "medium",
-                    "title": "Soak coverage is incomplete",
-                    "detail": "Recent long-running stability evidence is missing or degraded.",
-                }
-            )
-
         if str(governance_canary.get("status") or "") == "active":
             items.append(
                 {
                     "severity": "medium",
                     "title": "Canary observation is active",
                     "detail": str(governance_canary.get("candidate_id") or "A candidate is still under observation."),
-                }
-            )
-
-        office_regression_status = str(office_flow_regression.get("overall_status") or "")
-        if office_regression_status in {"degraded", "unknown", ""}:
-            items.append(
-                {
-                    "severity": "high" if office_regression_status == "degraded" else "medium",
-                    "title": "Office flow regression is not green",
-                    "detail": str(
-                        office_flow_regression.get("summary")
-                        or "Office assistant MVP regression evidence is missing or degraded."
-                    ),
-                }
-            )
-
-        desktop_control_status = str(desktop_control_flow.get("overall_status") or "")
-        if desktop_control_status in {"degraded", "unknown", ""}:
-            items.append(
-                {
-                    "severity": "high" if desktop_control_status == "degraded" else "medium",
-                    "title": "Desktop control flow regression is not green",
-                    "detail": str(
-                        desktop_control_flow.get("summary")
-                        or "Desktop control regression evidence is missing or degraded."
-                    ),
                 }
             )
 

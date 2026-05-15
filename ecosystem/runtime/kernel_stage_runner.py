@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from ecosystem.cognition.intent import IntentDecision
+from ecosystem.domains.action_router import HandlerOutcome
+from ecosystem.kernel.intent import IntentDecision
 from ecosystem.observability.events import emit_event
 from ecosystem.observability.tracing import trace_span
+from ecosystem.runtime.belief_state import build_belief_summary
 
 
 async def run_analysis_and_reasoning_stage(
@@ -19,6 +21,7 @@ async def run_analysis_and_reasoning_stage(
     client,
     models: dict[str, str],
     desktop_plan,
+    surface_decision,
     execution_module,
     analyze_intent_fn,
     normalize_for_match,
@@ -37,10 +40,18 @@ async def run_analysis_and_reasoning_stage(
 ) -> dict[str, Any]:
     emit_event = event_emitter
     normalized_control = normalize_for_match(message)
-    forced_experiment = normalized_control.startswith("lab:") or normalized_control.startswith("evolve:")
+    is_external_benchmark_task = normalized_control.startswith("benchmark_mode: external_repo_task")
+    forced_experiment = (
+        not is_external_benchmark_task
+        and (
+            normalized_control.startswith("lab:")
+            or normalized_control.startswith("evolve:")
+            or str(getattr(surface_decision, "action_surface", "") or "") == "lab"
+        )
+    )
 
     if forced_experiment:
-        clean_msg = message.split(":", 1)[1].strip() if ":" in message else message
+        clean_msg = message.split(":", 1)[1].strip() if ":" in message and normalized_control.startswith(("lab:", "evolve:")) else message
         normalized_clean_msg = normalize_for_match(clean_msg)
         is_evolution = any(
             phrase in normalized_clean_msg
@@ -88,7 +99,8 @@ async def run_analysis_and_reasoning_stage(
     )
     control = control_for_desktop_action(control, desktop_plan)
     desktop_tool_result = None
-    if desktop_plan.matched:
+    desktop_surface_selected = str(getattr(surface_decision, "action_surface", "") or "") == "desktop"
+    if desktop_plan.matched and desktop_surface_selected:
         desktop_request = build_desktop_action_tool_request(desktop_plan)
         if desktop_request is not None:
             with trace_span("desktop_action", label="Desktop Action Routing"):
@@ -109,7 +121,9 @@ async def run_analysis_and_reasoning_stage(
         self_query=self_query,
         direct_self_response=direct_self_response,
     )
-    flow_id = "research_lab" if control["control_mode"] == "experiment" else "chat"
+    flow_id = "research_lab" if control["control_mode"] == "experiment" else str(
+        getattr(surface_decision, "handler_family", "") or "chat"
+    )
     retrieval_query = effective_retrieval_query(message, intent, prior_turns)
     generation_message = build_generation_message(message, intent, prior_turns)
     self_understanding_context = self_profile.render_context() if self_understanding_query else ""
@@ -137,6 +151,14 @@ async def run_analysis_and_reasoning_stage(
             retrieval_query=retrieval_query,
         ),
     )
+    belief_summary = build_belief_summary(
+        message=message,
+        intent=intent,
+        control=control,
+        surface_decision=surface_decision,
+        reasoning_advisory=reasoning_advisory,
+        self_query=self_query,
+    )
     return {
         "intent": intent,
         "control": control,
@@ -148,4 +170,5 @@ async def run_analysis_and_reasoning_stage(
         "self_understanding_context": self_understanding_context,
         "graph_context": graph_context,
         "reasoning_advisory": reasoning_advisory,
+        "belief_summary": belief_summary,
     }

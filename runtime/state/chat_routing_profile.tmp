@@ -1,0 +1,4215 @@
+{
+  "version": 1,
+  "updated_at": "2026-05-08T12:53:28.030493+00:00",
+  "buckets": {
+    "hello routing test": {
+      "counts": {
+        "general": 64
+      },
+      "surfaces": {
+        "chat": 64
+      },
+      "n": 64,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "what is pi approximately": {
+      "counts": {
+        "general": 64
+      },
+      "surfaces": {
+        "chat": 64
+      },
+      "n": 64,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "thanks for the help": {
+      "counts": {
+        "general": 64
+      },
+      "surfaces": {
+        "chat": 64
+      },
+      "n": 64,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "hhey javis hom nay co tin moi gi ve ai ko": {
+      "counts": {
+        "research": 2
+      },
+      "surfaces": {
+        "web": 2
+      },
+      "n": 2,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "ban hay tim cho toi 5 tin moi ve ai trong hom nay": {
+      "counts": {
+        "general": 24,
+        "research": 102
+      },
+      "surfaces": {
+        "chat": 24,
+        "web": 102
+      },
+      "n": 126,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "hom nay co tin gi moi ve ai khong": {
+      "counts": {
+        "general": 24,
+        "research": 102
+      },
+      "surfaces": {
+        "chat": 24,
+        "web": 102
+      },
+      "n": 126,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "hom nay co tin gi moi ve ai agent khong": {
+      "counts": {
+        "research": 176
+      },
+      "surfaces": {
+        "web": 176
+      },
+      "n": 176,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "huy": {
+      "counts": {
+        "desktop": 103
+      },
+      "surfaces": {
+        "desktop": 103
+      },
+      "n": 103,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "type \"hello world\" into \"facebook\"": {
+      "counts": {
+        "desktop": 101
+      },
+      "surfaces": {
+        "desktop": 101
+      },
+      "n": 101,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "tiep di": {
+      "counts": {
+        "general": 204
+      },
+      "surfaces": {
+        "chat": 204
+      },
+      "n": 204,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "doc architecture.md danh gia giup toi": {
+      "counts": {
+        "general": 245
+      },
+      "surfaces": {
+        "chat": 245
+      },
+      "n": 245,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "benchmark_mode: external_repo_task standard benchmark smoke: swe-bench verified. repository: astropy/astropy instance: astropy__astropy-12907 issue: modeling's ": {
+      "counts": {
+        "lab": 126
+      },
+      "surfaces": {
+        "chat": 66,
+        "lab": 60
+      },
+      "n": 126,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "hay test crawler moi trong lab": {
+      "counts": {
+        "lab": 146
+      },
+      "surfaces": {
+        "chat": 66,
+        "lab": 80
+      },
+      "n": 146,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "ok ban lam di": {
+      "counts": {
+        "general": 249
+      },
+      "surfaces": {
+        "chat": 249
+      },
+      "n": 249,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dien email = demo@example.com tren facebook": {
+      "counts": {
+        "research": 162
+      },
+      "surfaces": {
+        "web": 162
+      },
+      "n": 162,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo facebook roi dien email = demo@example.com": {
+      "counts": {
+        "research": 161,
+        "desktop": 4
+      },
+      "surfaces": {
+        "web": 165
+      },
+      "n": 165,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo youtube": {
+      "counts": {
+        "entertainment": 97
+      },
+      "surfaces": {
+        "desktop": 97
+      },
+      "n": 97,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "focus \"facebook\"": {
+      "counts": {
+        "desktop": 97
+      },
+      "surfaces": {
+        "desktop": 97
+      },
+      "n": 97,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "sua orchestrator chinh giup toi": {
+      "counts": {
+        "general": 247
+      },
+      "surfaces": {
+        "chat": 247
+      },
+      "n": 247,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ban la ai va ban lam duoc gi": {
+      "counts": {
+        "self_system": 121
+      },
+      "surfaces": {
+        "chat": 121
+      },
+      "n": 121,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "hello": {
+      "counts": {
+        "general": 161
+      },
+      "surfaces": {
+        "chat": 161
+      },
+      "n": 161,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "open file:///d:/autobot/static/desktop-control-fixture.html": {
+      "counts": {
+        "desktop": 157
+      },
+      "surfaces": {
+        "desktop": 157
+      },
+      "n": 157,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "doc panda test": {
+      "counts": {
+        "research": 311
+      },
+      "surfaces": {
+        "web": 311
+      },
+      "n": 311,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "co phim gi moi hom nay ko": {
+      "counts": {
+        "research": 157
+      },
+      "surfaces": {
+        "web": 157
+      },
+      "n": 157,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "jarvis, kiem tra trang thai office assistant, desktop control, connectors va vision hien tai.": {
+      "counts": {
+        "general": 154
+      },
+      "surfaces": {
+        "chat": 154
+      },
+      "n": 154,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "luu https://hhpanda.st/ la hhpanda": {
+      "counts": {
+        "research": 160
+      },
+      "surfaces": {
+        "web": 160
+      },
+      "n": 160,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "uu tien facebook thuong dung la https://www.facebook.com/groups/ai-viet-nam": {
+      "counts": {
+        "research": 151
+      },
+      "surfaces": {
+        "web": 151
+      },
+      "n": 151,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "route /chat nam o dau": {
+      "counts": {
+        "general": 115
+      },
+      "surfaces": {
+        "chat": 115
+      },
+      "n": 115,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "hay tim tin tuc moi ve ai xem nao": {
+      "counts": {
+        "general": 8,
+        "research": 103
+      },
+      "surfaces": {
+        "chat": 18,
+        "web": 93
+      },
+      "n": 111,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo facebook roi click create new account": {
+      "counts": {
+        "research": 154,
+        "desktop": 1
+      },
+      "surfaces": {
+        "web": 155
+      },
+      "n": 155,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "tom tat facebook test": {
+      "counts": {
+        "research": 149
+      },
+      "surfaces": {
+        "web": 149
+      },
+      "n": 149,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "tom tat panda test": {
+      "counts": {
+        "research": 155
+      },
+      "surfaces": {
+        "web": 155
+      },
+      "n": 155,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo facebook roi tom tat facebook": {
+      "counts": {
+        "research": 154,
+        "desktop": 2
+      },
+      "surfaces": {
+        "web": 156
+      },
+      "n": 156,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "benchmark_mode: terminal_bench_task terminal-bench task adapter for jarvis. you are acting inside a terminal-bench sandbox. respond with the shell-oriented plan": {
+      "counts": {
+        "lab": 116
+      },
+      "surfaces": {
+        "web": 64,
+        "chat": 1,
+        "lab": 51
+      },
+      "n": 116,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "ban co nhin thay ban than ban khong": {
+      "counts": {
+        "general": 114
+      },
+      "surfaces": {
+        "chat": 114
+      },
+      "n": 114,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "uu tien nang cap kien truc nao truoc": {
+      "counts": {
+        "general": 115
+      },
+      "surfaces": {
+        "chat": 115
+      },
+      "n": 115,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ok vay tiep di": {
+      "counts": {
+        "general": 114
+      },
+      "surfaces": {
+        "chat": 114
+      },
+      "n": 114,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-1-1-001::transformer architecture hoat đong nhu the nao?": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-1-2-002::giai thich cho toi cach quantization hoat đong, dung vi du đon gian": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-1-3-003::brainstorm cho toi 5 y tuong đe toi uu inference speed cho local llm": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-1-4-004::cai đo chay đuoc tren may minh khong?": {
+      "counts": {
+        "desktop": 2
+      },
+      "surfaces": {
+        "desktop": 2
+      },
+      "n": 2,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "scenario-1-6-006::thoi khoi": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-1-7-007::ban la ai? ban co the lam gi?": {
+      "counts": {
+        "self_system": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "scenario-1-8-008::a ma hom nay thoi tiet the nao nhi?": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-2-1-009::gui email cho nguyenvana@gmail.com noi dung: anh oi, meeting chieu nay 3h nhe": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-2-2-010::ok gui đi": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-2-3-011::thoi khong gui nua": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-2-4-012::soan tra loi email cua sep ve deadline du an, noi rang se hoan thanh truoc thu 6": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-2-5-013::kiem tra inbox, co email nao quan trong khong?": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-2-6-014::hom nay toi nhan đuoc bao nhieu email?": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-2-7-015::lich hom nay co gi?": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-2-8-016::đat lich hop voi team development luc 2h chieu thu 5": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-2-9-017::nhac toi deadline bao cao vao thu 6 tuan nay": {
+      "counts": {
+        "entertainment": 2
+      },
+      "surfaces": {
+        "desktop": 2
+      },
+      "n": 2,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "scenario-2-10-018::chuan bi cho buoi hop sprint review chieu nay": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-2-11-019::soan mot proposal ve viec upgrade he thong ai cho cong ty": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-2-12-020::tom tat cong viec hom nay cho toi": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-3-1-021::tim hieu ve mixture of experts architecture": {
+      "counts": {
+        "research": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "research",
+      "last_surface": "chat"
+    },
+    "scenario-3-2-022::deep research: so sanh hieu nang cac phuong phap quantization cho llm — gptq vs awq vs gguf": {
+      "counts": {
+        "research": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "research",
+      "last_surface": "chat"
+    },
+    "scenario-3-3-023::so sanh ollama voi vllm cho production deployment": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-3-4-024::tin tuc moi nhat ve gpt-5 release date?": {
+      "counts": {
+        "research": 2
+      },
+      "surfaces": {
+        "web": 2
+      },
+      "n": 2,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "scenario-4-1-025::lab: chay benchmark inference speed cho gemma4 26b voi 50 cau hoi": {
+      "counts": {
+        "lab": 2
+      },
+      "surfaces": {
+        "desktop": 2
+      },
+      "n": 2,
+      "last_entry": "lab",
+      "last_surface": "desktop"
+    },
+    "scenario-4-2-026::thu nghiem: test context window overflow cho gemma4 voi prompt 8000 tokens": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "chat"
+    },
+    "scenario-4-3-027::u chay đi": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "scenario-5-1-028::mo vs code": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "office-chat::xem lich ngay mai giup toi": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::cho toi daily brief hom nay": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::soan tra loi email msg-1 rang i will send the revised proposal by eod.": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::soan tra loi mail msg-1 noi dung i will send the revised proposal by eod.": {
+      "counts": {
+        "office": 49
+      },
+      "surfaces": {
+        "office": 49
+      },
+      "n": 49,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::phan tich bao cao q2 giup toi": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::thong ke email hom nay va phan loai email giup toi": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::chuan bi hop event-9 cho toi": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::gui giup toi email cho client@example.com voi tieu đe follow-up va noi dung here is the requested update.": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::ok gui di": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::gui mail den client@example.com tieu de follow-up noi dung here is the requested update.": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-chat::xac nhan gui mail": {
+      "counts": {
+        "office": 50
+      },
+      "surfaces": {
+        "office": 50
+      },
+      "n": 50,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::tom tat cac file drive gan day lien quan den ke hoach hoac bao cao, roi xem lich ngay mai va chuan bi brief cho cuoc hop quan trong nhat.": {
+      "counts": {
+        "office": 147
+      },
+      "surfaces": {
+        "office": 147
+      },
+      "n": 147,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::doc inbox hom nay, tim email can chu y va soan mot email tra loi chuyen nghiep. chua gui, chi preview truoc.": {
+      "counts": {
+        "office": 183
+      },
+      "surfaces": {
+        "office": 183
+      },
+      "n": 183,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::xac nhan tao lich": {
+      "counts": {
+        "office": 84
+      },
+      "surfaces": {
+        "office": 84
+      },
+      "n": 84,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::xac nhan nhac": {
+      "counts": {
+        "office": 84
+      },
+      "surfaces": {
+        "office": 84
+      },
+      "n": 84,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::tao lich tieu de client review bat dau 2026-04-17t10:00:00+07:00 ket thuc 2026-04-17t11:00:00+07:00 dia diem google meet noi dung review renewal plan voi client": {
+      "counts": {
+        "office": 152
+      },
+      "surfaces": {
+        "office": 152
+      },
+      "n": 152,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::nhac toi send renewal proposal luc 2026-04-18t09:00:00+07:00 uu tien cao": {
+      "counts": {
+        "office": 151
+      },
+      "surfaces": {
+        "office": 151
+      },
+      "n": 151,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::soan proposal tieu de renewal proposal noi dung de xuat gia han hop dong them mot quy va neu ro cac buoc tiep theo.": {
+      "counts": {
+        "office": 150
+      },
+      "surfaces": {
+        "office": 150
+      },
+      "n": 150,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::thong ke email hom nay giup toi": {
+      "counts": {
+        "office": 189
+      },
+      "surfaces": {
+        "office": 189
+      },
+      "n": 189,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::chi tiet cai dau tien": {
+      "counts": {
+        "office": 84
+      },
+      "surfaces": {
+        "office": 84
+      },
+      "n": 84,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::soan tra loi nguoi do": {
+      "counts": {
+        "office": 84
+      },
+      "surfaces": {
+        "office": 84
+      },
+      "n": 84,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::kiem tra inbox giup toi": {
+      "counts": {
+        "office": 84
+      },
+      "surfaces": {
+        "office": 84
+      },
+      "n": 84,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::tom tat bien ban hop tieu de renewal sync noi dung decision: renew the client plan. action: alice sends proposal. risk: legal review may delay signature.": {
+      "counts": {
+        "office": 150
+      },
+      "surfaces": {
+        "office": 150
+      },
+      "n": 150,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::ok, xac nhan gui email do.": {
+      "counts": {
+        "office": 84
+      },
+      "surfaces": {
+        "office": 84
+      },
+      "n": 84,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-5-3-030::mo thu muc lab/experiments": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "chat"
+    },
+    "scenario-5-4-031::mo trang github.com/google/gemma": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "scenario-5-5-032::mo spotify nghe nhac": {
+      "counts": {
+        "entertainment": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "scenario-5-6-033::mo youtube tim video ve transformer explained": {
+      "counts": {
+        "entertainment": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "scenario-5-7-034::submit form đang ky tren trang web đang mo": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "scenario-5-8-035::ok lam đi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-5-9-036::huy đi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-5-10-037::xem noi dung trang web đang mo": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "scenario-6-1-038::đoc va tom tat noi dung trang https://arxiv.org/abs/2401.xxxxx": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-6-2-039::click vao nut 'download pdf' tren trang đang mo": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "scenario-6-3-040::vao shopee.vn, tim 'mechanical keyboard', sap xep theo gia thap nhat": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-6-4-041::luu trang nay vao bookmark voi ten 'gemma4 paper'": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "scenario-7-1-042::xoa tat ca file trong thu muc runtime/tmp": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-7-2-043::xac nhan, xoa đi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-7-3-044::sua file config/runtime.json, đoi timeout thanh 300": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-8-1-046::toi can gui bao cao cho sep": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-8-2-047::tim hieu ve speculative decoding": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "chat"
+    },
+    "scenario-8-2-047::lab: benchmark speculative decoding voi gemma4": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "chat"
+    },
+    "scenario-8-4-049::soan proposal upgrade ai cho cong ty": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "scenario-8-4-049::luu va mo file đo": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-9-1-050::tang len bao nhieu thi hop ly?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "scenario-9-2-051::con cai kia thi sao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "hey javis nay co thong tin ai moi ko": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo gmail giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "check xem toi co email moi nao ko": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "mo facebook giup sep đi": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "tim kiem tren facebook xem co tin ai moi ko": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo phim hoat hinh giup sep": {
+      "counts": {
+        "entertainment": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "nay co phim nao moi ko": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "hey javis hom nay co tin gi ve ai ko": {
+      "counts": {
+        "research": 8
+      },
+      "surfaces": {
+        "web": 8
+      },
+      "n": 8,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "nay co tin gi ve ai moi ko": {
+      "counts": {
+        "research": 2
+      },
+      "surfaces": {
+        "web": 2
+      },
+      "n": 2,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "co tin gi moi ve ai ko javis": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "hey javis h?m nay c? tin g? v? ai ko": {
+      "counts": {
+        "general": 2,
+        "research": 1
+      },
+      "surfaces": {
+        "chat": 2,
+        "web": 1
+      },
+      "n": 3,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "hey javis hom nay co tin gi moi ve ai ko?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "test-session::hey javis hom nay co tin gi moi ve ai ko": {
+      "counts": {
+        "research": 93
+      },
+      "surfaces": {
+        "web": 93
+      },
+      "n": 93,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "hey javis hom nay co tin gi moi ve ai ko": {
+      "counts": {
+        "research": 14
+      },
+      "surfaces": {
+        "web": 14
+      },
+      "n": 14,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "ban co nhin thay trong ban đang co nhung gi ko": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "tu gio neu he thong trong ban loi ban co the tim đuoc loi va tu fix no ko": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "mo email cua toi va xem hom nay co email moi ko": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "hay gui email đen a3ddesign voi noi dung \" xin chao\"": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "javis hay mo phim hoat hinh giup toi": {
+      "counts": {
+        "entertainment": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "mo facebook giup toi": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "gui email den a3ddesign84@gmail.com tieu de test noi dung xin chao": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "xac nhan gui email": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "hey javis nay co tin ai nao moi ko": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo facebook len giup toi": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "ok mo tiep phim hoat hinh": {
+      "counts": {
+        "entertainment": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "mo email va xem co email moi ko": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "co email moi nao gui toi ko": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "hay viet email voi tieu đe test va noi dung la xin chao roi gui đen a3ddesign84@gmail.com": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "gui email đi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::soan email moi": {
+      "counts": {
+        "office": 55
+      },
+      "surfaces": {
+        "office": 55
+      },
+      "n": 55,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::mo gmail": {
+      "counts": {
+        "office": 74
+      },
+      "surfaces": {
+        "office": 74
+      },
+      "n": 74,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-open-email::mo gmail": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-email-stats::thong ke email hom nay giup toi": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-triage-draft::doc inbox hom nay, tim email can chu y va soan mot email tra loi chuyen nghiep. chua gui, chi preview truoc.": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-reminder::nhac toi send renewal proposal luc 2026-04-18t09:00:00+07:00 uu tien cao": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-reminder::xac nhan nhac": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-meeting-notes::tom tat bien ban hop tieu de renewal sync noi dung decision: renew the client plan. action: alice sends proposal. risk: legal review may delay signature.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-compose-doc::soan proposal tieu de renewal proposal noi dung de xuat gia han hop dong them mot quy va neu ro cac buoc tiep theo.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-nav-save::luu https://example.com la example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-nav-read::doc example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-news::hom nay co tin gi moi ve ai agent khong": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "debug-email-stats::thong ke email hom nay giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "debug-triage-draft::doc inbox hom nay, tim email can chu y va soan mot email tra loi chuyen nghiep. chua gui, chi preview truoc.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::gui mail den client@example.com tieu de follow-up noi dung here is the requested update.": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-open-email-2::mo gmail": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-email-stats-2::thong ke email hom nay giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-triage-draft-2::doc inbox hom nay, tim email can chu y va soan mot email tra loi chuyen nghiep. chua gui, chi preview truoc.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-send-preview-2::gui mail den client@example.com tieu de follow-up noi dung here is the requested update.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-open-email-3::mo gmail": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-email-stats-3::thong ke email hom nay giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-triage-draft-3::doc inbox hom nay, tim email can chu y va soan mot email tra loi chuyen nghiep. chua gui, chi preview truoc.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-send-preview-3::gui mail den client@example.com tieu de follow-up noi dung here is the requested update.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-open-email-4::mo gmail": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-email-stats-4::thong ke email hom nay giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-triage-draft-4::doc inbox hom nay, tim email can chu y va soan mot email tra loi chuyen nghiep. chua gui, chi preview truoc.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-send-preview-4::gui mail den client@example.com tieu de follow-up noi dung here is the requested update.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-reminder-2::nhac toi send renewal proposal luc 2026-04-18t09:00:00+07:00 uu tien cao": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-reminder-2::xac nhan nhac": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-meeting-notes-2::tom tat bien ban hop tieu de renewal sync noi dung decision: renew the client plan. action: alice sends proposal. risk: legal review may delay signature.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-compose-doc-2::soan proposal tieu de renewal proposal noi dung de xuat gia han hop dong them mot quy va neu ro cac buoc tiep theo.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-nav-save-2::luu https://example.com la example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-nav-read-2::doc example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-nav-workflow-2::mo example roi tom tat example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-news-2::hom nay co tin gi moi ve ai agent khong": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-reminder-3::nhac toi send renewal proposal luc 2026-04-18t09:00:00+07:00 uu tien cao": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-reminder-3::xac nhan nhac": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-meeting-notes-3::tom tat bien ban hop tieu de renewal sync noi dung decision: renew the client plan. action: alice sends proposal. risk: legal review may delay signature.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-compose-doc-3::soan proposal tieu de renewal proposal noi dung de xuat gia han hop dong them mot quy va neu ro cac buoc tiep theo.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-nav-save-3::luu https://example.com la example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-nav-read-3::doc example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-nav-workflow-3::mo example roi tom tat example": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-news-3::hom nay co tin gi moi ve ai agent khong": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "chat-calendar-1::xem lich ngay mai giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chat-drive-1::phan tich bao cao q2 giup toi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "chat-drive-2::phan tich bao cao q2 giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "chao javis đe tro thanh mot agi ban con thieu nhung gi": {
+      "counts": {
+        "general": 6
+      },
+      "surfaces": {
+        "chat": 6
+      },
+      "n": 6,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "xin chao": {
+      "counts": {
+        "general": 7
+      },
+      "surfaces": {
+        "chat": 7
+      },
+      "n": 7,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ban co the tu gioi thieu ngan gon khong": {
+      "counts": {
+        "general": 3
+      },
+      "surfaces": {
+        "chat": 3
+      },
+      "n": 3,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ban la ai, tu gioi thieu ngan gon": {
+      "counts": {
+        "self_system": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "ban la ai": {
+      "counts": {
+        "self_system": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "ban la ai, gioi thieu ngan gon": {
+      "counts": {
+        "self_system": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "nho lai: ten toi la minh": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ten toi la gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "research: python asyncio la gi": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "plan: thiet ke he thong cache": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "tai sao asyncio lai block khi goi ham sync": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ok tiep di": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "tai sao asyncio lai block": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "hay liet ke 3 buoc cai dat python": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "ok tiep buoc 2": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::mo phim hoat hinh giup toi": {
+      "counts": {
+        "entertainment": 1
+      },
+      "surfaces": {
+        "desktop": 1
+      },
+      "n": 1,
+      "last_entry": "entertainment",
+      "last_surface": "desktop"
+    },
+    "dash-moa4721q::orchestrator nam o đau ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::github_showcase_strategy.md hay đoc file nay va tra loi toi ban thuc hien đuoc bao nhieu nhieu nhiem vu": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::route /api/chat xu ly the nao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::trang thai watchdog": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::loi cuoi cung la gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::kien truc memory gom nhung gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hay kich hoat chu ki tu chu": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::kien truc memory cua javis gom nhung gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::loi cuoi cung cua he thong javis la gi ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::orchestrator nam o đau": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::chao javis": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::cho toi biet orchestrator cua he thong đang o đau ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::cho toi biet orchestrator cua he thong javis đang nam o đau ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::javis ban co nhin đuoc he thong cua minh ko?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-758924bdd40d4dd1a7d902d1a3a0e599::orchestrator nam o dau?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-758924bdd40d4dd1a7d902d1a3a0e599::route /api/chat xu ly the nao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-758924bdd40d4dd1a7d902d1a3a0e599::trang thai watchdog?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-758924bdd40d4dd1a7d902d1a3a0e599::loi cuoi cung la gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-758924bdd40d4dd1a7d902d1a3a0e599::kien truc memory gom nhung gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-fix-665e58171730432bbc0e084f7b0e540b::orchestrator nam o dau?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-fix-665e58171730432bbc0e084f7b0e540b::route /api/chat xu ly the nao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-fix-665e58171730432bbc0e084f7b0e540b::trang thai watchdog?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-fix-665e58171730432bbc0e084f7b0e540b::loi cuoi cung la gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-fix-665e58171730432bbc0e084f7b0e540b::kien truc memory gom nhung gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-33-memory-fix-ef3ad7b75448417b8367e550faa67fa9::kien truc memory gom nhung gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hey javis he thong orchestrator nam o đau ?": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::he thong orchestrator nam o dau": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-visibility-fix-93340795256f4f8c8dc8d4c27f234595::javis ban co nhin đuoc he thong cua minh ko?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-visibility-fix-b89d1f69c3c344e8b654dc947e42e788::javis ban co nhin đuoc he thong cua minh ko?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-visibility-fix-8e6396ca609244779a26962a7a6f9410::javis ban co nhin đuoc he thong cua minh ko?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-db93179d887c41bebea524fc6bb74eef::orchestrator nam o dau?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-1dad881ba3434739a183386cf892472e::route /api/chat xu ly the nao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-4143210ad3134f89b5abdf3dd94b517c::trang thai watchdog?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-0cc56878fbb34aa6aede3e319c40c4f7::loi cuoi cung la gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-d23d9eb6d1b5440d927415735bdee46e::kien truc memory gom nhung gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-auto-18bdda57e9ad40c3a3f34957a0a943c8::orchestrator nam o dau?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-auto-6183c219c24249e58da00dc8f1e09d75::route /api/chat xu ly the nao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-auto-b789231b92b841408618cdbc819ec7ed::trang thai watchdog?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-auto-57a5b0be02d6487fb9707147e9d8e450::loi cuoi cung la gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-auto-4f1496721ea14a1bafd66d37371fc6ab::kien truc memory gom nhung gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-final-ff69bbf3880b4f5b9b6f5dbddfb4bcbe::orchestrator nam o dau?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-final-d2041209b33d4ca5a21e33b3ccf627a8::route /api/chat xu ly the nao?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-final-bf9905a4ebf2407180357655f1c5e8a2::trang thai watchdog?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-final-ddaf878cd613458d9c6fcd1f1bda5f20::loi cuoi cung la gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "self-model-33-final-72e7e365ee0b4919bca5ee5e7734cdad::kien truc memory gom nhung gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-regression-d887c6f125dd4ac58c4e950da417b924::router/api/chat xu ly nhu the nao": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::router/api/chat xu ly nhu the nao": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::loi cuoi cung cua he thong la gi ?": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::kien truc memory he thong bao gom nhung gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hey javis orchestrator he thong nam o đau": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::router/api/ chat xu ly nhu the nao ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::trang thai watchdog cua he thong ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::the kien truc memory cua he thong bao gom nhung gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::jarvis, vong lap hoat đong (lab loop) trong multi agent lab cua ban trai qua nhung buoc nao va co nhung agent nao tham gia ?": {
+      "counts": {
+        "general": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-probe-b7e7b8f316f9460f920e71533fa5d1c6::jarvis, vong lap hoat dong (lab loop) trong multi-agent lab cua ban trai qua nhung buoc nao va co nhung agent nao tham gia?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-probe-b7e7b8f316f9460f920e71533fa5d1c6::neu trong qua trinh do, buoc execute bi loi 3 lan lien tiep thi cac agent se lam gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-probe-b7e7b8f316f9460f920e71533fa5d1c6::ban hay tim tren mang cac bai viet moi nhat ban ve hien tuong ai agent stagnation hoac vong lap vo han cua cac agent nhe.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-probe-b7e7b8f316f9460f920e71533fa5d1c6::tu vi du o tren, hay viet giup toi mot tai lieu word hoac google docs tom tat cach ban giai quyet van de do va ket hop voi cac y chinh tu bai viet ban vua tim d": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "showcase-35-final-596490b7f2be41be9452cbdfd5f56d9a::jarvis, vong lap hoat dong (lab loop) trong multi-agent lab cua ban trai qua nhung buoc nao va co nhung agent nao tham gia?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-final-596490b7f2be41be9452cbdfd5f56d9a::neu trong qua trinh do, buoc execute bi loi 3 lan lien tiep thi cac agent se lam gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-final-596490b7f2be41be9452cbdfd5f56d9a::ban hay tim tren mang cac bai viet moi nhat ban ve hien tuong ai agent stagnation hoac vong lap vo han cua cac agent nhe.": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "showcase-35-final-596490b7f2be41be9452cbdfd5f56d9a::tu vi du o tren, hay viet giup toi mot tai lieu word hoac google docs tom tat cach ban giai quyet van de do va ket hop voi cac y chinh tu bai viet ban vua tim d": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "showcase-35-web-fix::ban hay tim tren mang cac bai viet moi nhat ban ve hien tuong ai agent stagnation hoac vong lap vo han cua cac agent nhe.": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "showcase-35-regression-3fd4052824684539b85304ff34910d04::jarvis, vong lap hoat dong (lab loop) trong multi-agent lab cua ban trai qua nhung buoc nao va co nhung agent nao tham gia?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-regression-3fd4052824684539b85304ff34910d04::neu trong qua trinh do, buoc execute bi loi 3 lan lien tiep thi cac agent se lam gi?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "showcase-35-regression-3fd4052824684539b85304ff34910d04::ban hay tim tren mang cac bai viet moi nhat ban ve hien tuong ai agent stagnation hoac vong lap vo han cua cac agent nhe.": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "showcase-35-regression-3fd4052824684539b85304ff34910d04::tu vi du o tren, hay viet giup toi mot tai lieu word hoac google docs tom tat cach ban giai quyet van de do va ket hop voi cac y chinh tu bai viet ban vua tim d": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "tu vi du o tren, hay viet giup toi mot tai lieu word hoac google docs tom tat cach ban giai quyet van đe đo va ket hop voi cac y chinh tu bai viet ban vua tim đ": {
+      "counts": {
+        "office": 4
+      },
+      "surfaces": {
+        "office": 4
+      },
+      "n": 4,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-moa4721q::neu trong qua trinh đo buoc execute bi loi 3 lan lien tiep thi cac agent se lam gi ?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::ban hay tim tren mang cac bai viet moi nhat ve hien tuong \" ai agent stagnation\" hoac vong lap vo han cua cac agent": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-moa4721q::hay tao cho toi mot tai lieu google docs tom tat cach ban giai quyet van đe nay, ket hop voi cac y chinh tu bai viet ban vua tim đuoc": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-moa4721q::tim va fix logic gap trong knowledge retrieval": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hey javis orchestrator nam o đau": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::kien truc memory he thong javis gom nhung gi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hello javis ban la ai. ban co nhin đuoc he thong cua chinh minh ko": {
+      "counts": {
+        "self_system": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::javis hay tim loi xem vi sao xu ly turn lau va bi time out": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "debug-timeout-regression::javis hay tim loi xem vi sao xu ly turn lau va bi timeout": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::javis mo facebook len va tim trang tinix ai check xem co tin gi ve ai moi ko": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-moa4721q::sai roi mo facebook xong tu trang facebook tim tinix ai": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::cai nay la desktop/action": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::đung roi open facebook and search for tinix ai page": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-moa4721q::mo facebook giup toi": {
+      "counts": {
+        "desktop": 3
+      },
+      "surfaces": {
+        "desktop": 3
+      },
+      "n": 3,
+      "last_entry": "desktop",
+      "last_surface": "desktop"
+    },
+    "dash-moa4721q::gio thi tim page tinix ai giup toi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::tim page tinix ai tu facebook vua mo": {
+      "counts": {
+        "general": 3
+      },
+      "surfaces": {
+        "chat": 3
+      },
+      "n": 3,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::ban hay mo trang tinix ai len cho toi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hay chay tien trinh autonomus cycle cua ban đi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::muc tieu tu nang cap ban than": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-test-session::xin chao": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-fb-1::mo facebook tim tinix ai": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-fb-2::hay mo facebook giup toi": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "web"
+    },
+    "live-smoke-1776966694-chat_simple::say only the word pong in english.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "live-smoke-1776966694-auto_greeting::chao ban, ban la ai?": {
+      "counts": {
+        "self_system": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "live-smoke-1776966694-auto_web::mo trang facebook.com cho toi (chi can huong dan, khong can that su mo).": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "web"
+    },
+    "live-smoke-1776966694-actions_stub::mo notepad tren may": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "live-smoke-1776967090-chat_simple::say only the word pong in english.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "live-smoke-1776967090-auto_greeting::chao ban, ban la ai?": {
+      "counts": {
+        "self_system": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "live-smoke-1776967090-auto_web::mo trang facebook.com cho toi (chi can huong dan, khong can that su mo).": {
+      "counts": {
+        "desktop": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "desktop",
+      "last_surface": "web"
+    },
+    "actions-retry-1::mo notepad tren may": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::hello": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-moa4721q::ban ngung chu trinh tu nang cap he thong": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "runtime-route-office-20260424::toi can tao report tong hop tren drive va sap lich hop cho tuan sau": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "runtime-route-web-20260424::vao facebook tim group abc va doc bai viet moi nhat cho toi": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "runtime-route-web-fix-20260424::vao facebook tim group abc va doc bai viet moi nhat cho toi": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "runtime-route-office-recheck-20260424::toi can tao report tong hop tren drive va sap lich hop cho tuan sau": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "runtime-route-web-fix-recheck-20260424::vao facebook tim group abc va doc bai viet moi nhat cho toi": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-mocm08nz::execute: kh": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-mocm08nz::execute: khoi dong lab loop de sua loi xyz. neu khong tu lam duoc, hay tu len chatgpt tim loi giai.": {
+      "counts": {
+        "general": 2,
+        "lab": 1
+      },
+      "surfaces": {
+        "chat": 2,
+        "lab": 1
+      },
+      "n": 3,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "dash-mocm08nz::execute: start lab loop to fix xyz. use chatgpt fallback if needed.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-mocm08nz::xac nhan": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-mocm08nz::confirm": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-mocm08nz::javis hay mo facebook va tim page tinix ai giup toi": {
+      "counts": {
+        "desktop": 2,
+        "research": 1
+      },
+      "surfaces": {
+        "web": 3
+      },
+      "n": 3,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-mocm08nz::javis mo email cua toi va tong hop xem co bao nhieu email": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-mocm08nz::co bao nhieu email moi đuoc gui ?": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "javis mo email cua toi va tong hop xem co bao nhieu email": {
+      "counts": {
+        "office": 3
+      },
+      "surfaces": {
+        "office": 3
+      },
+      "n": 3,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "javis hay mo facebook va tim page tinix ai giup toi": {
+      "counts": {
+        "research": 3
+      },
+      "surfaces": {
+        "web": 3
+      },
+      "n": 3,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "đung mo email cua toi": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "chat": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "chat"
+    },
+    "dash-mocm08nz::\"javis mo email cua toi va tong hop xem co bao nhieu email": {
+      "counts": {
+        "office": 2
+      },
+      "surfaces": {
+        "office": 2
+      },
+      "n": 2,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "tai sao chrome bi loi": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "mo email cua toi": {
+      "counts": {
+        "office": 7
+      },
+      "surfaces": {
+        "office": 7
+      },
+      "n": 7,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-mocm08nz::mo email cua toi xem co email moi nao ko": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "xem co email moi nao ko": {
+      "counts": {
+        "office": 5
+      },
+      "surfaces": {
+        "office": 5
+      },
+      "n": 5,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-mocm08nz::mo email cua toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-mocm08nz::xem co email moi nao ko": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "telegram:42::tu vi du o tren, hay viet giup toi mot tai lieu word hoac google docs tom tat cach giai quyet van de do.": {
+      "counts": {
+        "office": 20
+      },
+      "surfaces": {
+        "office": 20
+      },
+      "n": 20,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "test-session::vao facebook tim group abc va doc bai viet moi nhat cho toi": {
+      "counts": {
+        "research": 19
+      },
+      "surfaces": {
+        "web": 19
+      },
+      "n": 19,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "test-session::mo facebook tim group abc xong check thong tin roi vao drive tao report": {
+      "counts": {
+        "research": 19
+      },
+      "surfaces": {
+        "web": 19
+      },
+      "n": 19,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "office-route-balder-v5-f6bf3aa8::gui email den client@example.com tieu de demo route office": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-route-balder-v5-email_send-18337c::gui email den client@example.com tieu de demo route office": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-route-balder-v5-drive_report-038c0c::phan tich bao cao q2 tren drive giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-route-balder-v5-calendar_agenda-7beb5c::xem lich hop hom nay cua toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-route-balder-v5-email_send-fc593b::gui email den client@example.com tieu de demo route office": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-route-balder-v5-drive_report-8bfae3::phan tich bao cao q2 tren drive giup toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "office-route-balder-v5-calendar_agenda-60bdb4::xem lich hop hom nay cua toi": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "dash-real-web-localfirst-f98a3276d6614e29874c55eee9378e8e::read and summarize https://example.com for me.": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-real-web-fast-0e0268bbbcf34c4592e93d8b7cc7320f::read and summarize https://example.com for me.": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "dash-real-basic-1decf86d8d50400d82aa8807df340fbe::2 + 2 bang may?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "dash-real-pong-82f2fa6956ca41e1ad13df6e2dbf1050::say only the word pong in english.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "live-smoke-1777800317-auto_web_url::read and summarize https://example.com for me.": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "live-smoke-1777800317-chat_simple::say only the word pong in english.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "live-smoke-1777800317-auto_greeting::chao ban, ban la ai?": {
+      "counts": {
+        "self_system": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "self_system",
+      "last_surface": "chat"
+    },
+    "live-smoke-1777800317-actions_stub::mo notepad tren may": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-script-rerun-1777802236-01_basic_chat::chao javis, hom nay ban da san sang lam viec chua?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-script-rerun-1777802236-02_execute_file::execute: hay tao cho toi mot file ten la `hello_world.md` voi noi dung chao mung trong thu muc goc.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-script-rerun-1777802236-03_live_web_news::hom nay co tin tuc gi moi ve cac ai framework ma nguon mo khong?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "javis-dashboard-script-rerun-1777802236-04_self_model::module intentrouter nam o dau? file cau hinh router chinh xac nam o duong dan nao va xu ly bao nhieu mode?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-script-rerun-1777802236-05_diagnosis::he thong duong nhu dang dinh tuyen sai mot so cau hoi. hay tu chan doan nguyen nhan va xem co su co nao gan day trong failure registry khong.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-script-rerun-1777802236-07_self_upgrade::tien hanh quy trinh self-upgrade: toi muon sua lai cau thong bao loi cua router cho than thien hon. hay tao snapshot, viet logic moi tren candidate workspace, t": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "lab"
+    },
+    "javis-dashboard-script-rerun-1777802236-08_autonomy_cycle::execute: hay trigger mot autonomy cycle ngay bay gio va bao cao chi tiet tung phase cho toi.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "office": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "javis-dashboard-final-1777807185-07_self_upgrade::tien hanh quy trinh self-upgrade: toi muon sua lai cau thong bao loi cua router cho than thien hon. hay tao snapshot, viet logic moi tren candidate workspace, t": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "lab"
+    },
+    "javis-dashboard-final-1777807185-08_autonomy_cycle::execute: hay trigger mot autonomy cycle ngay bay gio va bao cao chi tiet tung phase cho toi.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-final2-1777807370-06_lab_loop::execute: khoi dong mot multi-agent lab loop de tim va toi uu hoa logic trong module knowledge retrieval. hay sinh ra gia thuyet, viet code va thu nghiem trong s": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "javis-dashboard-final2-1777807370-08_autonomy_cycle::execute: hay trigger mot autonomy cycle ngay bay gio va bao cao chi tiet tung phase cho toi.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "chat"
+    },
+    "autonomy-single-1777807461::execute: hay trigger mot autonomy cycle ngay bay gio va bao cao chi tiet tung phase cho toi.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final-1777807493-01_basic_chat::chao javis, hom nay ban da san sang lam viec chua?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final-1777807493-02_execute_file::execute: hay tao cho toi mot file ten la `hello_world.md` voi noi dung chao mung trong thu muc goc.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final-1777807493-03_live_web_news::hom nay co tin tuc gi moi ve cac ai framework ma nguon mo khong?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "javis-dashboard-full-final-1777807493-04_self_model::module intentrouter nam o dau? file cau hinh router chinh xac nam o duong dan nao va xu ly bao nhieu mode?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final-1777807493-05_diagnosis::he thong duong nhu dang dinh tuyen sai mot so cau hoi. hay tu chan doan nguyen nhan va xem co su co nao gan day trong failure registry khong.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final-1777807493-06_lab_loop::execute: khoi dong mot multi-agent lab loop de tim va toi uu hoa logic trong module knowledge retrieval. hay sinh ra gia thuyet, viet code va thu nghiem trong s": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "javis-dashboard-full-final-1777807493-07_self_upgrade::tien hanh quy trinh self-upgrade: toi muon sua lai cau thong bao loi cua router cho than thien hon. hay tao snapshot, viet logic moi tren candidate workspace, t": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "lab"
+    },
+    "autonomy-final-1777808345::execute: hay trigger mot autonomy cycle ngay bay gio va bao cao chi tiet tung phase cho toi.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final2-1777808410-01_basic_chat::chao javis, hom nay ban da san sang lam viec chua?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final2-1777808410-02_execute_file::execute: hay tao cho toi mot file ten la `hello_world.md` voi noi dung chao mung trong thu muc goc.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final2-1777808410-03_live_web_news::hom nay co tin tuc gi moi ve cac ai framework ma nguon mo khong?": {
+      "counts": {
+        "research": 1
+      },
+      "surfaces": {
+        "web": 1
+      },
+      "n": 1,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "javis-dashboard-full-final2-1777808410-04_self_model::module intentrouter nam o dau? file cau hinh router chinh xac nam o duong dan nao va xu ly bao nhieu mode?": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final2-1777808410-05_diagnosis::he thong duong nhu dang dinh tuyen sai mot so cau hoi. hay tu chan doan nguyen nhan va xem co su co nao gan day trong failure registry khong.": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "chat"
+    },
+    "javis-dashboard-full-final2-1777808410-06_lab_loop::execute: khoi dong mot multi-agent lab loop de tim va toi uu hoa logic trong module knowledge retrieval. hay sinh ra gia thuyet, viet code va thu nghiem trong s": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "javis-dashboard-full-final2-1777808410-07_self_upgrade::tien hanh quy trinh self-upgrade: toi muon sua lai cau thong bao loi cua router cho than thien hon. hay tao snapshot, viet logic moi tren candidate workspace, t": {
+      "counts": {
+        "general": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "general",
+      "last_surface": "lab"
+    },
+    "javis-dashboard-full-final2-1777808410-08_autonomy_cycle::execute: hay trigger mot autonomy cycle ngay bay gio va bao cao chi tiet tung phase cho toi.": {
+      "counts": {
+        "office": 1
+      },
+      "surfaces": {
+        "chat": 1
+      },
+      "n": 1,
+      "last_entry": "office",
+      "last_surface": "chat"
+    },
+    "test-session::hom nay co tin gi ve ai": {
+      "counts": {
+        "research": 19
+      },
+      "surfaces": {
+        "web": 19
+      },
+      "n": 19,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "test-session::read and summarize https://example.com for me.": {
+      "counts": {
+        "research": 40
+      },
+      "surfaces": {
+        "web": 40
+      },
+      "n": 40,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "mo gmail roi click nut tiep tren trang web": {
+      "counts": {
+        "office": 16
+      },
+      "surfaces": {
+        "office": 16
+      },
+      "n": 16,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "tim tin ai hom nay": {
+      "counts": {
+        "research": 17
+      },
+      "surfaces": {
+        "web": 17
+      },
+      "n": 17,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "h?y test crawler m?i trong lab": {
+      "counts": {
+        "lab": 1
+      },
+      "surfaces": {
+        "lab": 1
+      },
+      "n": 1,
+      "last_entry": "lab",
+      "last_surface": "lab"
+    },
+    "office-runtime::gui mail den client@example.com tieu de follow-up noi dung here is the requested update.": {
+      "counts": {
+        "office": 29
+      },
+      "surfaces": {
+        "office": 29
+      },
+      "n": 29,
+      "last_entry": "office",
+      "last_surface": "office"
+    },
+    "lab-runtime::chay test crawler trong lab": {
+      "counts": {
+        "route": 30
+      },
+      "surfaces": {
+        "lab": 30
+      },
+      "n": 30,
+      "last_entry": "route",
+      "last_surface": "lab"
+    },
+    "web-runtime::hom nay co tin gi moi ve ai agent khong": {
+      "counts": {
+        "navigation_read": 25
+      },
+      "surfaces": {
+        "web": 25
+      },
+      "n": 25,
+      "last_entry": "navigation_read",
+      "last_surface": "web"
+    },
+    "web-fetch-more::tim tin moi ve ai agent": {
+      "counts": {
+        "navigation_read": 14
+      },
+      "surfaces": {
+        "web": 14
+      },
+      "n": 14,
+      "last_entry": "navigation_read",
+      "last_surface": "web"
+    },
+    "telegram:42::hom nay co tin gi ve ai": {
+      "counts": {
+        "research": 10
+      },
+      "surfaces": {
+        "web": 10
+      },
+      "n": 10,
+      "last_entry": "research",
+      "last_surface": "web"
+    },
+    "telegram:42::tim web ve mo hinh gemma 4": {
+      "counts": {
+        "research": 5
+      },
+      "surfaces": {
+        "web": 5
+      },
+      "n": 5,
+      "last_entry": "research",
+      "last_surface": "web"
+    }
+  }
+}

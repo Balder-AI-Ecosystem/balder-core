@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-runtime/
-lab/experiments/
-.git/
-.venv/

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ecosystem.config import get_settings
-from ecosystem.execution.lab_runtime import LabRuntimeInspector
+from ecosystem.skills import LabRuntimeInspector
 
 
 @dataclass

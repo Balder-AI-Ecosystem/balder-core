@@ -1,0 +1,61 @@
+{
+  "record_id": "desktop-safety-ambiguous_target-tool-16ff884aa8ba",
+  "module": "desktop_control",
+  "workflow": "ambiguous_target",
+  "status": "blocked",
+  "detail": "Refused to act on `Continue` because multiple visible targets still match.",
+  "risk_class": "medium",
+  "recorded_at": "2026-04-17T09:17:07.740803+00:00",
+  "updated_at": "2026-04-17T09:17:07.740803+00:00",
+  "scope": {
+    "adapter_name": "browser_session",
+    "action": "click_text",
+    "target": "Continue",
+    "safety_event": "ambiguous_target"
+  },
+  "confirmation": {
+    "required": true,
+    "confirmed": false,
+    "state": "pending"
+  },
+  "evidence": {
+    "artifact_count": 0,
+    "counts_by_source": {},
+    "counts_by_type": {},
+    "citations": []
+  },
+  "context_summary": {
+    "workflow": "ambiguous_target",
+    "status": "blocked",
+    "summary": "Refused to act on `Continue` because multiple visible targets still match.",
+    "recommendations": [
+      "Add a stronger semantic hint such as nearby_text, target_role, ordinal, or disambiguation before retrying."
+    ]
+  },
+  "payload": {
+    "status": "blocked",
+    "detail": "Refused to act on `Continue` because multiple visible targets still match.",
+    "updated_at": "2026-04-17T09:17:07.740803+00:00",
+    "confirmation_required": true,
+    "confirmed": false,
+    "adapter_name": "browser_session",
+    "action": "click_text",
+    "target": "Continue",
+    "safety_event": "ambiguous_target",
+    "identity_mismatch": false,
+    "context_pack": {
+      "workflow": "ambiguous_target",
+      "status": "blocked",
+      "summary": "Refused to act on `Continue` because multiple visible targets still match.",
+      "scope": {
+        "adapter_name": "browser_session",
+        "action": "click_text",
+        "target": "Continue",
+        "safety_event": "ambiguous_target"
+      },
+      "recommendations": [
+        "Add a stronger semantic hint such as nearby_text, target_role, ordinal, or disambiguation before retrying."
+      ]
+    }
+  }
+}

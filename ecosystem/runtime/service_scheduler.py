@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ecosystem.config import get_settings
-from ecosystem.llm.client import LLMClient
+from ecosystem.intelligence.llm_serving import LLMClient
 from ecosystem.observability.events import emit_event
 from ecosystem.runtime.autonomy_control import AutonomyRunController, DEFAULT_AUTONOMY_GOALS
 
@@ -63,6 +63,13 @@ class EvolutionScheduler:
         self._task = asyncio.current_task()
         self._write_status()
         while True:
+            if not self.settings.autonomy_enabled:
+                self._last_result = "Autonomy is disabled in settings."
+                self._last_skip_reason = "autonomy_disabled"
+                self._write_status()
+                await asyncio.sleep(self.poll_interval_seconds * 2)
+                continue
+
             self._policy_snapshot = self.controller.evaluate_scheduler_policy()
             self._write_status()
             if self.idle_seconds() >= self.idle_threshold.total_seconds() and not self.controller.is_running():

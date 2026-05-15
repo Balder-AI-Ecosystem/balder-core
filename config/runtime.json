@@ -1,11 +1,19 @@
 {
-  "execution_enabled": false,
+  "execution_enabled": true,
   "max_context_files": 4,
-  "model_num_ctx": 32768,
+  "model_num_ctx": 4096,
+  "ollama_model_options": {
+    "gemma4:26b-moe-iq3xs": {
+      "num_ctx": 4096,
+      "num_batch": 256,
+      "num_gpu": 1,
+      "main_gpu": 0
+    }
+  },
   "ollama_connect_timeout": 2.0,
   "ollama_health_timeout": 2.0,
-  "ollama_warmup_timeout": 30,
-  "ollama_generation_timeout": 180,
+  "ollama_warmup_timeout": 120,
+  "ollama_generation_timeout": 240,
   "model_keep_alive": "30m",
   "lab_max_iterations": 10,
   "lab_sandbox_mode": "docker",
@@ -91,5 +99,6 @@
     "research": 16384,
     "autonomy": 12288,
     "evaluation": 8192
-  }
+  },
+  "autonomy_enabled": false
 }

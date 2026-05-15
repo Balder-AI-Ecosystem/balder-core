@@ -4,6 +4,8 @@
 
 Khả năng quan sát phải cho phép tái dựng chính xác những gì runtime đã thực sự thực hiện qua các vòng core turn, retrieval, research, autonomy, self-audit và eval loop.
 
+Quan trong: bề mặt chat/operator co the tieu thu observability, nhung khong dinh nghia contract core-skill.
+
 ## Nguồn observability chuẩn
 
 - Sự kiện có cấu trúc trong `runtime/logs/events.jsonl`
@@ -108,8 +110,7 @@ Một nút thắt vận hành tồn tại khi một hoặc nhiều điều kiệ
 - runtime preflight ở trạng thái `blocked` hoặc `degraded`
 - runtime watchdog ở trạng thái `blocked` hoặc `degraded`
 - dịch vụ runtime không khỏe mạnh
-- capability matrix bị suy giảm
-- bằng chứng soak gần đây bị thiếu hoặc suy giảm
+- LAB benchmarks không có tín hiệu hợp lệ hoặc đang ở trạng thái bất thường
 - quan sát canary vẫn còn đang hoạt động
 - intake nguồn knowledge có lỗi gần đây
 - các bản ghi event log gần đây có chứa `error`
@@ -119,7 +120,7 @@ Một nút thắt vận hành tồn tại khi một hoặc nhiều điều kiệ
 - Live API là bề mặt observability được hỗ trợ.
 - `ecosystem/runtime/ops_reporter.py` là bộ sinh báo cáo chuẩn.
 - Test và eval có thể đọc trực tiếp các telemetry artifact.
-- `/dashboard` là bên tiêu thụ observability theo thời gian thực và phải giữ vai trò trình đọc mỏng từ cùng các nguồn nêu trên.
+- Khong xem bat ky operator UI nao la bề mặt observability chuan. Neu con ton tai UI, no chi duoc phep la thin reader va khong duoc tro thanh contract state rieng.
 - `/chat` có thể tạo telemetry mới vì nó chạy turn orchestrator, nhưng bản thân nó không phải là nguồn telemetry.
 
 ## Quy tắc vệ sinh
@@ -128,3 +129,43 @@ Một nút thắt vận hành tồn tại khi một hoặc nhiều điều kiệ
 - Không suy luận capability từ docs, nhãn hoặc nội dung UI.
 - Khi thiếu file trạng thái, hệ thống phải suy giảm một cách graceful.
 - Các đường dẫn tạm từ `runtime/tmp/` không được trở thành dependency telemetry ổn định.
+# Cap nhat 2026-05-02 - route observability
+
+Routing observability hien phai bao gom ca Balder V5 route plan:
+
+- `balder_route_plan`
+- `balder_intent_class`
+- `balder_capability_group`
+- `balder_endpoint`
+- `turn_routing.balder_route_plan`
+
+`ACTION_ROUTER` va response `/chat` can co kha nang tai dung:
+
+```text
+surface -> handler_family -> intent_class -> capability_group -> endpoint -> handler outcome
+```
+
+Office dashboard test ngay 2026-05-02 da xac minh:
+
+- email send: `office / office.email / email.send`
+- drive report: `office / office.drive / drive.search`
+- calendar agenda: `office / office.calendar / calendar.read`
+
+Neu handler Office return som vi connector loi, response van phai giu routing metadata. Trang thai hien tai: route pass, Google Workspace execution bi chan boi token refresh HTTP 400.
+
+# Cap nhat 2026-05-03 - ops snapshot tinh gon
+
+`ecosystem/runtime/ops_reporter.py` hien da tinh gon health snapshot theo huong:
+
+- giu cac tin hieu van hanh runtime that su dang duoc theo doi
+- loai bo khoi summary/gating cac muc da retire:
+  - capability matrix
+  - soak status
+  - office flow regression
+  - desktop control flow regression
+- thay bang truong don gian hon: `lab_benchmarks_status`
+
+He qua contract:
+
+- observability reader khong duoc coi cac artifact eval cu la bat buoc nua
+- neu can product/eval evidence chi tiet, no thuoc nhom artifact rieng, khong phai health summary toi thieu cua ops reporter

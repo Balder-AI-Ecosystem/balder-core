@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
-from ecosystem.execution import ToolActionManager, ToolActionRequest, route_desktop_action
-from ecosystem.llm.client import LLMClient
-from ecosystem.memory.navigation import NavigationMemory
+from ecosystem.config import get_settings
+from ecosystem.domains.desktop_control import ToolActionManager, ToolActionRequest, route_desktop_action
+from ecosystem.intelligence.llm_serving import LLMClient
+from ecosystem.kernel.execution_handoff import build_browser_fetch_request, execute_browser_session_tool_action_sync
+from ecosystem.domains.memory.navigation import NavigationMemory
 
 
 INTERACTIVE_BROWSER_DOMAINS = {
@@ -27,6 +31,52 @@ INTERACTIVE_BROWSER_DOMAINS = {
 }
 
 
+def _navigation_temporal_grounding(read_request) -> dict[str, str]:
+    settings = get_settings()
+    timezone_name = str(getattr(settings, "runtime_timezone", "") or "UTC").strip() or "UTC"
+    try:
+        zone = ZoneInfo(timezone_name)
+    except Exception:
+        zone = timezone.utc
+        timezone_name = "UTC"
+    local_now = datetime.now(timezone.utc).astimezone(zone)
+    return {
+        "local_datetime": local_now.isoformat(),
+        "local_date": local_now.date().isoformat(),
+        "local_weekday": local_now.strftime("%A"),
+        "timezone": timezone_name,
+        "query_time_scope": str(getattr(read_request, "time_scope", "") or "").strip(),
+    }
+
+
+def _navigation_goal_from_parse(read_request) -> str:
+    question = str(getattr(read_request, "question", "") or "").strip()
+    response_mode = str(getattr(read_request, "response_mode", "") or "").strip()
+    topic = str(getattr(read_request, "topic", "") or "").strip()
+    time_scope = str(getattr(read_request, "time_scope", "") or "").strip()
+    if question:
+        return f"Answer the user's question based on the visible browser page: {question}"
+    if response_mode == "list_new_items":
+        return (
+            "List the newest or most relevant visible items on the page"
+            + (f" for topic `{topic}`." if topic else ".")
+        )
+    if response_mode == "summarize_updates":
+        return (
+            "Summarize the visible updates on the page in Vietnamese"
+            + (f", focusing on `{time_scope}`." if time_scope else ".")
+        )
+    if response_mode == "analyze_page":
+        return "Analyze the visible browser page in Vietnamese and call out important details and next actions."
+    operation = str(getattr(read_request, "operation", "") or "").strip()
+    goal_map = {
+        "read": "Describe the visible browser page and extract the important visible content.",
+        "summarize": "Summarize the visible browser page in Vietnamese.",
+        "analyze": "Analyze the visible browser page in Vietnamese and call out important details and next actions.",
+    }
+    return goal_map.get(operation, "Describe the visible browser page.")
+
+
 def _format_navigation_memory_response(save_result) -> str:
     operation = str(getattr(save_result, "operation", "") or "").strip().lower()
     destination = getattr(save_result, "destination", None)
@@ -40,22 +90,13 @@ def _format_navigation_memory_response(save_result) -> str:
 
 
 def _build_navigation_fetch_request(read_request) -> ToolActionRequest:
-    return ToolActionRequest(
-        adapter_name="web_browser",
-        action="fetch",
-        target=getattr(read_request, "target", None),
-        policy_approved=True,
+    return build_browser_fetch_request(
+        str(getattr(read_request, "target", None) or "").strip(),
         timeout_seconds=30,
     )
 
 
 def _build_navigation_browser_session_request(read_request) -> ToolActionRequest:
-    operation = str(getattr(read_request, "operation", "") or "").strip()
-    goal_map = {
-        "read": "Describe the visible browser page and extract the important visible content.",
-        "summarize": "Summarize the visible browser page in Vietnamese.",
-        "analyze": "Analyze the visible browser page in Vietnamese and call out important details and next actions.",
-    }
     return ToolActionRequest(
         adapter_name="browser_session",
         action="observe_page",
@@ -63,7 +104,7 @@ def _build_navigation_browser_session_request(read_request) -> ToolActionRequest
         parameters={
             "title": getattr(read_request, "title", None),
             "window_title_hint": getattr(read_request, "title", None),
-            "goal": goal_map.get(operation, "Describe the visible browser page."),
+            "goal": _navigation_goal_from_parse(read_request),
         },
         policy_approved=True,
         timeout_seconds=45,
@@ -201,8 +242,9 @@ async def _run_navigation_read_step(
 
     if prefer_browser_session:
         browser_session_result = await asyncio.to_thread(
-            tool_manager.execute,
+            execute_browser_session_tool_action_sync,
             _build_navigation_browser_session_request(read_request),
+            tool_manager=tool_manager,
         )
         if str(browser_session_result.get("status") or "").strip() != "completed":
             navigation_tool_result = await asyncio.to_thread(
@@ -216,8 +258,9 @@ async def _run_navigation_read_step(
         )
         if str(navigation_tool_result.get("status") or "").strip() != "completed":
             browser_session_result = await asyncio.to_thread(
-                tool_manager.execute,
+                execute_browser_session_tool_action_sync,
                 _build_navigation_browser_session_request(read_request),
+                tool_manager=tool_manager,
             )
 
     model = "browser_fetch"
@@ -253,15 +296,22 @@ async def _run_navigation_read_step(
             analysis_prompt = _build_navigation_browser_session_analysis_prompt(read_request, active_read_result)
         else:
             analysis_prompt = _build_navigation_analysis_prompt(read_request, active_read_result)
-        model = models["reasoning"] if getattr(read_request, "operation", "") == "analyze" else models["fast"]
+        op = str(getattr(read_request, "operation", "") or "").strip().lower()
+        tm = str(getattr(read_request, "target_mode", "") or "").strip()
+        if op == "analyze" and tm == "web_search":
+            model = models["fast"]
+        else:
+            model = models["reasoning"] if op == "analyze" else models["fast"]
         try:
+            nav_system = ""
+            if not str(model).strip().lower().startswith("gemma4"):
+                nav_system = (
+                    "Tra loi bang tieng Viet, dua tren noi dung web da quan sat hoac trich xuat."
+                )
             content = await client.generate(
                 analysis_prompt,
                 model=model,
-                system_prompt=(
-                    "Ban la JARVIS. Tra loi bang tieng Viet ro rang, ngan gon, "
-                    "dua tren noi dung web da duoc quan sat hoac trich xuat san."
-                ),
+                system_prompt=nav_system,
                 temperature=0.2,
                 timeout=client.settings.ollama_generation_timeout,
             )
@@ -287,6 +337,12 @@ async def _run_navigation_read_step(
 
 
 def _should_prefer_browser_session(read_request) -> bool:
+    target_mode = str(getattr(read_request, "target_mode", "") or "").strip()
+    if target_mode == "web_search":
+        return False
+    target_raw = str(getattr(read_request, "target", "") or "").strip().lower()
+    if any(domain in target_raw for domain in ("duckduckgo.com", "google.com/search", "bing.com/search")):
+        return False
     strategy = str(getattr(read_request, "open_strategy", "") or "").strip().lower()
     if strategy == "browser_session":
         return True
@@ -365,44 +421,58 @@ def _format_navigation_interaction_response(interaction_request, tool_result: di
 
 
 def _build_navigation_analysis_prompt(read_request, tool_result: dict[str, Any]) -> str:
+    target_mode = str(getattr(read_request, "target_mode", "") or "").strip()
+    if target_mode == "web_search":
+        return _build_web_search_analysis_prompt(read_request, tool_result)
     evidence = ((tool_result.get("output") or {}).get("evidence") or {})
     title = str(evidence.get("title") or getattr(read_request, "title", "") or "Unknown page").strip()
     source = str(evidence.get("source") or getattr(read_request, "target", "")).strip()
     snippet = str(evidence.get("snippet") or "").strip()
     content_text = str(evidence.get("content_text") or "").strip()
     operation = str(getattr(read_request, "operation", "") or "").strip()
-    if operation == "summarize":
-        instruction = "Tom tat ngan gon bang tieng Viet, uu tien y chinh, muc tieu, va thong tin quan trong."
-    else:
-        instruction = (
-            "Phan tich bang tieng Viet: muc tieu trang, thong tin quan trong, rui ro/diem can chu y, "
-            "va de xuat hanh dong tiep theo neu hop ly."
-        )
-    return (
-        f"{instruction}\n\n"
-        f"[TITLE]\n{title}\n\n"
-        f"[SOURCE]\n{source}\n\n"
-        f"[SNIPPET]\n{snippet}\n\n"
-        f"[CONTENT]\n{content_text[:10000]}"
+    question = str(getattr(read_request, "question", "") or "").strip()
+    temporal = _navigation_temporal_grounding(read_request)
+    head = (
+        question
+        if question
+        else ("Tom tat noi dung sau." if operation == "summarize" else "Noi dung trang:")
     )
+    block = "\n\n".join(
+        part for part in (
+            f"Ngay: {temporal['local_date']}",
+            title,
+            source,
+            (snippet if snippet else None),
+            content_text[:8000] if content_text else None,
+        )
+        if part
+    )
+    return f"{head}\n\n{block}\n\n(Chi dung thong tin trong doan tren.)"
+
+
+def _build_web_search_analysis_prompt(read_request, tool_result: dict[str, Any]) -> str:
+    """User text + trich tim kiem; Gemma4 doc ngữ canh tot — chi mot hang filter chong bia."""
+    evidence = ((tool_result.get("output") or {}).get("evidence") or {})
+    source = str(evidence.get("source") or getattr(read_request, "target", "")).strip()
+    snippet = str(evidence.get("snippet") or "").strip()
+    content_text = str(evidence.get("content_text") or "").strip()
+    question = str(getattr(read_request, "question", "") or "").strip()
+    body = content_text if content_text else snippet
+    cap = 6000
+    return f"{question}\n\n{source}\n\n{body[:cap]}\n\n(Chi dung thong tin trong doan tren.)"
 
 
 def _build_navigation_browser_session_analysis_prompt(read_request, tool_result: dict[str, Any]) -> str:
     evidence = ((tool_result.get("output") or {}).get("evidence") or {})
     operation = str(getattr(read_request, "operation", "") or "").strip()
-    if operation == "summarize":
-        instruction = "Tom tat ngan gon bang tieng Viet, uu tien y chinh va thong tin quan trong dang hien thi."
-    else:
-        instruction = (
-            "Phan tich bang tieng Viet: muc tieu trang, thong tin quan trong dang hien thi, "
-            "rui ro/diem can chu y, va de xuat hanh dong tiep theo neu hop ly."
-        )
-    key_points = [str(item).strip() for item in (evidence.get("key_points") or []) if str(item).strip()]
-    return (
-        f"{instruction}\n\n"
-        f"[TARGET]\n{str(evidence.get('target') or getattr(read_request, 'target', '')).strip()}\n\n"
-        f"[VISIBLE_SUMMARY]\n{str(evidence.get('summary') or '').strip()}\n\n"
-        f"[VISIBLE_TEXT]\n{str(evidence.get('visible_text') or '').strip()[:8000]}\n\n"
-        f"[KEY_POINTS]\n" + ("\n".join(f"- {item}" for item in key_points[:12]) or "- none") + "\n\n"
-        f"[PAGE_HINT]\n{str(evidence.get('page_hint') or '').strip()}"
+    question = str(getattr(read_request, "question", "") or "").strip()
+    target = str(evidence.get("target") or getattr(read_request, "target", "") or "").strip()
+    summary = str(evidence.get("summary") or "").strip()
+    visible = str(evidence.get("visible_text") or "").strip()[:8000]
+    head = (
+        question
+        if question
+        else ("Tom tat man hinh dang mo." if operation == "summarize" else "Man hinh:")
     )
+    block = "\n\n".join(part for part in (target, summary, visible) if part)
+    return f"{head}\n\n{block}\n\n(Chi dung thong tin trong doan tren.)"

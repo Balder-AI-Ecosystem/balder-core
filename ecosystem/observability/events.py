@@ -1,19 +1,41 @@
 import asyncio
 import json
+import logging
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from ecosystem.config.settings import get_settings
-from ecosystem.graph.runtime_graph import GraphRuntimeMonitor
 from ecosystem.observability.tracing import current_trace_context
 
 
 _callbacks = []
-_graph_monitor = GraphRuntimeMonitor()
+_graph_monitor = None
+_events_logger = logging.getLogger(__name__)
+
+
+def _get_graph_runtime_monitor():
+    """Lazy bind to avoid import cycles (channels → events → graph → channels)."""
+    global _graph_monitor
+    if _graph_monitor is None:
+        from ecosystem.intelligence.graph.runtime_graph import GraphRuntimeMonitor
+
+        _graph_monitor = GraphRuntimeMonitor()
+    return _graph_monitor
 _STEP_META: dict[str, dict[str, str]] = {
     "ANALYSIS": {"label": "Intent Analysis", "lane": "core"},
+    "ACTION_ROUTER": {"label": "Action Surface Router", "lane": "core"},
     "RECOVERY": {"label": "Knowledge Recovery", "lane": "knowledge"},
     "REASONING": {"label": "Reasoning", "lane": "core"},
+    "GATE": {"label": "Control Gate", "lane": "core"},
+    "SELF_MODEL": {"label": "Self Model", "lane": "self"},
+    "DESKTOP_ACTION": {"label": "Desktop Action", "lane": "desktop"},
+    "WEB_SEARCH": {"label": "Web Search", "lane": "web"},
+    "WEB_CRAWLER": {"label": "Web Crawler", "lane": "web"},
+    "NAVIGATION_WORKFLOW": {"label": "Navigation Workflow", "lane": "web"},
+    "NAVIGATION_INTERACTION": {"label": "Navigation Interaction", "lane": "web"},
+    "NAVIGATION_BROWSER_SESSION": {"label": "Browser Session", "lane": "web"},
+    "NAVIGATION_FETCH": {"label": "Web Fetch", "lane": "web"},
     "RUNTIME_COMPUTE_PROFILE": {"label": "Runtime Compute", "lane": "autonomy"},
     "RUNTIME_PREFLIGHT": {"label": "Runtime Preflight", "lane": "autonomy"},
     "WATCHDOG_ALERT": {"label": "Runtime Watchdog", "lane": "autonomy"},
@@ -41,6 +63,8 @@ _STEP_META: dict[str, dict[str, str]] = {
     "OFFICE_DRAFT_REPLY": {"label": "Draft Reply", "lane": "office"},
     "OFFICE_SEND_EMAIL": {"label": "Send Email", "lane": "office"},
     "OFFICE_DAILY_BRIEF": {"label": "Daily Brief", "lane": "office"},
+    "OFFICE_CREATE_CALENDAR_EVENT": {"label": "Create Calendar Event", "lane": "office"},
+    "OFFICE_CREATE_REMINDER": {"label": "Create Reminder", "lane": "office"},
     "VOICE_PIPELINE": {"label": "Voice Pipeline", "lane": "voice"},
 }
 
@@ -48,6 +72,37 @@ _STEP_META: dict[str, dict[str, str]] = {
 def register_callback(callback_func):
     if callback_func not in _callbacks:
         _callbacks.append(callback_func)
+
+
+_MAX_EVENTS_FILE_BYTES = 50 * 1024 * 1024  # 50 MB
+
+
+def _rotate_events_log_if_needed(log_path: Path) -> None:
+    try:
+        if log_path.exists() and log_path.stat().st_size >= _MAX_EVENTS_FILE_BYTES:
+            backup = log_path.with_name("events.1.jsonl")
+            if backup.exists():
+                backup.unlink()
+            log_path.rename(backup)
+    except OSError:
+        pass
+
+
+def _handle_async_callback_completion(task: asyncio.Task, callback: Any) -> None:
+    if task.cancelled():
+        return
+    try:
+        exc = task.exception()
+    except Exception as error:
+        _events_logger.warning(
+            "events: async callback %r completion inspection failed: %s",
+            callback,
+            error,
+            exc_info=True,
+        )
+        return
+    if exc is not None:
+        _events_logger.warning("events: async callback %r raised: %s", callback, exc, exc_info=True)
 
 
 def emit_event(kind: str, payload: dict) -> None:
@@ -65,22 +120,32 @@ def emit_event(kind: str, payload: dict) -> None:
         if asyncio.iscoroutinefunction(cb):
             try:
                 loop = asyncio.get_running_loop()
-                loop.create_task(cb(event))
+                task = loop.create_task(cb(event))
+                task.add_done_callback(lambda task, callback=cb: _handle_async_callback_completion(task, callback))
             except RuntimeError:
                 # No running event loop in this thread, schedule threadsafe if main event loop exists
                 try:
                     asyncio.run(cb(event))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    _events_logger.warning(
+                        "events: async callback %r raised without running loop: %s",
+                        cb,
+                        exc,
+                        exc_info=True,
+                    )
         else:
-            cb(event)
+            try:
+                cb(event)
+            except Exception as exc:
+                _events_logger.warning("events: sync callback %r raised: %s", cb, exc, exc_info=True)
 
     log_path = settings.logs_dir / "events.jsonl"
+    _rotate_events_log_if_needed(log_path)
     with log_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(event, ensure_ascii=False) + "\n")
 
     try:
-        _graph_monitor.record_event(event)
+        _get_graph_runtime_monitor().record_event(event)
     except Exception:
         pass
 
@@ -124,6 +189,11 @@ def _normalize_event(event: dict[str, Any]) -> dict[str, Any]:
         "step": step,
         "label": _step_label(step),
         "lane": _step_lane(step, event.get("kind")),
+        "turn_kind": _sanitize_text(payload.get("turn_kind") or ""),
+        "action_surface": _sanitize_text(payload.get("action_surface") or ""),
+        "domain_bucket": _sanitize_text(payload.get("domain_bucket") or ""),
+        "handler_family": _sanitize_text(payload.get("handler_family") or ""),
+        "routing_source": _sanitize_text(payload.get("routing_source") or ""),
         "message": _sanitize_text(payload.get("message") or ""),
         "payload": payload,
     }

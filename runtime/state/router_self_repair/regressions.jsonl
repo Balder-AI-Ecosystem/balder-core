@@ -1,0 +1,1 @@
+{"actual_action": "search_web_fresh_news", "actual_action_surface": "web", "actual_intent": "web_search_news", "case_id": "router-repair-e1813cd99dce", "created_at": "2026-04-23T16:21:38.418746+00:00", "expected_action_surface": "unknown", "input": "javis mở facebook lên và tìm trang tiniX ai check xem có tin gì về ai mới ko", "status": "needs_triage"}

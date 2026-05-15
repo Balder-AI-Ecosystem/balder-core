@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ecosystem.config import get_settings
-from ecosystem.graph.schema import FlowDefinition, get_flow_definition
+from .schema import FlowDefinition, get_flow_definition
 
 
 MAX_RECENT_TRACES = 10

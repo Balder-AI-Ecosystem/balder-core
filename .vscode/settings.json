@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^Set-Location \"d:/Autobot/Local Autonomous AI Ecosystem\"; & \"d:/Autobot/Local Autonomous AI Ecosystem/venv/Scripts/python\\.exe\" -m pytest tests/runtime/test_orchestrator_prompt\\.py -x -q$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

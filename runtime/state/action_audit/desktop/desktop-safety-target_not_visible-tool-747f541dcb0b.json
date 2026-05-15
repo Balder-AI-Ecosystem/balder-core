@@ -1,0 +1,61 @@
+{
+  "record_id": "desktop-safety-target_not_visible-tool-747f541dcb0b",
+  "module": "desktop_control",
+  "workflow": "target_not_visible",
+  "status": "blocked",
+  "detail": "Could not locate a clickable target for `Continue`.",
+  "risk_class": "medium",
+  "recorded_at": "2026-04-17T08:35:26.409330+00:00",
+  "updated_at": "2026-04-17T08:35:26.409330+00:00",
+  "scope": {
+    "adapter_name": "browser_session",
+    "action": "click_text",
+    "target": "Continue",
+    "safety_event": "target_not_visible"
+  },
+  "confirmation": {
+    "required": true,
+    "confirmed": false,
+    "state": "pending"
+  },
+  "evidence": {
+    "artifact_count": 0,
+    "counts_by_source": {},
+    "counts_by_type": {},
+    "citations": []
+  },
+  "context_summary": {
+    "workflow": "target_not_visible",
+    "status": "blocked",
+    "summary": "Could not locate a clickable target for `Continue`.",
+    "recommendations": [
+      "Bring the target control into view or refresh the page state before retrying."
+    ]
+  },
+  "payload": {
+    "status": "blocked",
+    "detail": "Could not locate a clickable target for `Continue`.",
+    "updated_at": "2026-04-17T08:35:26.409330+00:00",
+    "confirmation_required": true,
+    "confirmed": false,
+    "adapter_name": "browser_session",
+    "action": "click_text",
+    "target": "Continue",
+    "safety_event": "target_not_visible",
+    "identity_mismatch": false,
+    "context_pack": {
+      "workflow": "target_not_visible",
+      "status": "blocked",
+      "summary": "Could not locate a clickable target for `Continue`.",
+      "scope": {
+        "adapter_name": "browser_session",
+        "action": "click_text",
+        "target": "Continue",
+        "safety_event": "target_not_visible"
+      },
+      "recommendations": [
+        "Bring the target control into view or refresh the page state before retrying."
+      ]
+    }
+  }
+}

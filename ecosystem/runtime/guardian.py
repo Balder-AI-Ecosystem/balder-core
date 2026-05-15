@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 from ecosystem.config import get_settings
-from ecosystem.evals import SoakCampaignRunner, SoakProveOutRunner
 from ecosystem.observability.events import emit_event
 from ecosystem.runtime.autonomy_lifecycle import read_latest_lifecycle_status
 from ecosystem.runtime.ops_reporter import RuntimeOpsReporter
@@ -67,8 +66,6 @@ class RuntimeWatchdog:
         self.state_dir = state_dir or settings.state_dir
         self.path = self.state_dir / "runtime_watchdog_status.json"
         self.ops_reporter = RuntimeOpsReporter(state_dir=self.state_dir)
-        self.soak_campaign_runner = SoakCampaignRunner(state_dir=self.state_dir)
-        self.soak_proveout_runner = SoakProveOutRunner(state_dir=self.state_dir)
         self._current_status = self._read_existing().get("status")
         self._task: asyncio.Task | None = None
         self._soak_maintenance_task: asyncio.Task | None = None
@@ -95,12 +92,9 @@ class RuntimeWatchdog:
         ops_reports = self.ops_reporter.tick()
         research_queue = self._read_json(self.state_dir / "external_research_queue.json", {"items": []})
         source_health = self._read_json(self.state_dir / "source_health.json", {"items": []})
-        soak_proveout = self._read_json(
-            self.state_dir / "latest_soak_proveout.json",
-            {"overall_status": "unknown", "reason": "Soak prove-out has not been evaluated yet."},
-        )
-        latest_campaign = self._read_json(self.state_dir / "latest_soak_campaign.json", {})
-        campaign_history = self._read_soak_campaign_history()
+        soak_proveout = {"overall_status": "retired", "reason": "LAB benchmarks were removed from the runtime path."}
+        latest_campaign: dict[str, Any] = {}
+        campaign_history: list[dict[str, Any]] = []
         queue_depth = len(research_queue.get("items", [])) if isinstance(research_queue, dict) else 0
         queue_warn_threshold = max(1, int(self.settings.watchdog_research_queue_warn_size))
         queue_saturation = queue_depth >= queue_warn_threshold
@@ -218,43 +212,15 @@ class RuntimeWatchdog:
         return payload
 
     async def _run_soak_maintenance(self) -> None:
-        try:
-            emit_event(
-                "progress",
-                {
-                    "step": "EVALUATION",
-                    "message": "Watchdog is starting a maintenance soak campaign to build prove-out history.",
-                    "runtime_watchdog_status_path": str(self.path),
-                },
-            )
-            campaign = await asyncio.to_thread(
-                self.soak_campaign_runner.run,
-                rounds=1,
-                interval_minutes=0,
-                probe_count=self.settings.soak_campaign_probe_count,
-                sleep_between_rounds=False,
-            )
-            proveout = await asyncio.to_thread(self.soak_proveout_runner.run)
-            emit_event(
-                "progress",
-                {
-                    "step": "EVALUATION",
-                    "message": "Maintenance soak campaign completed.",
-                    "soak_campaign_report_path": campaign.get("report_path"),
-                    "soak_proveout_status": proveout.get("overall_status"),
-                },
-            )
-        except Exception as exc:
-            emit_event(
-                "error",
-                {
-                    "step": "EVALUATION",
-                    "message": f"Maintenance soak campaign failed: {exc}",
-                    "runtime_watchdog_status_path": str(self.path),
-                },
-            )
-        finally:
-            self._soak_maintenance_task = None
+        emit_event(
+            "progress",
+            {
+                "step": "WATCHDOG",
+                "message": "Maintenance soak scheduling is disabled because LAB benchmarks were removed.",
+                "runtime_watchdog_status_path": str(self.path),
+            },
+        )
+        self._soak_maintenance_task = None
 
     def snapshot(self) -> dict[str, Any]:
         return self._read_existing()
@@ -308,23 +274,11 @@ class RuntimeWatchdog:
         return stale_sources
 
     def _should_schedule_soak_maintenance(self, snapshot: dict[str, Any]) -> bool:
-        if self._soak_maintenance_task is not None and not self._soak_maintenance_task.done():
-            return False
-        if bool(snapshot.get("soak_maintenance_due")) is False:
-            return False
-        if not bool(getattr(self.scheduler, "is_running", False)):
-            return False
-        if float(snapshot.get("scheduler_idle_seconds") or 0.0) < self.settings.scheduler_idle_minutes * 60:
-            return False
-        return not self.autonomy_controller.is_running()
+        del snapshot
+        return False
 
     def _soak_maintenance_interval_minutes(self) -> int:
-        required_campaigns = max(1, int(self.settings.soak_proveout_required_campaigns))
-        required_hours = max(0.0, float(self.settings.soak_proveout_required_hours))
-        if required_campaigns <= 1:
-            return max(15, int(math.ceil(required_hours * 60.0)) or 15)
-        required_spacing = math.ceil((required_hours * 60.0) / max(1, required_campaigns - 1))
-        return max(15, int(required_spacing))
+        return 0
 
     def _next_soak_maintenance_due_at(
         self,
@@ -333,16 +287,8 @@ class RuntimeWatchdog:
         proveout: dict[str, Any],
         campaign_history: list[dict[str, Any]],
     ) -> str | None:
-        latest_at = self._parse_dt(latest_campaign.get("updated_at"))
-        strategic_due_at = self._proveout_target_due_at(proveout=proveout, campaign_history=campaign_history)
-        if latest_at is None:
-            if strategic_due_at is not None:
-                return max(self._utc_now(), strategic_due_at).isoformat()
-            return self._utc_now().isoformat()
-        next_due = latest_at + timedelta(minutes=self._soak_maintenance_interval_minutes())
-        if strategic_due_at is not None:
-            next_due = max(next_due, strategic_due_at)
-        return next_due.isoformat()
+        del latest_campaign, proveout, campaign_history
+        return None
 
     def _proveout_target_due_at(
         self,
@@ -350,22 +296,8 @@ class RuntimeWatchdog:
         proveout: dict[str, Any],
         campaign_history: list[dict[str, Any]],
     ) -> datetime | None:
-        required_campaigns = max(1, int(self.settings.soak_proveout_required_campaigns))
-        required_hours = max(0.0, float(self.settings.soak_proveout_required_hours))
-        proveout_status = str(proveout.get("overall_status") or "unknown")
-        if proveout_status == "pass" or required_campaigns <= 1 or required_hours <= 0.0:
-            return None
-        if len(campaign_history) < required_campaigns:
-            return None
-
-        retained_history = campaign_history[-max(1, required_campaigns - 1) :]
-        oldest_retained = retained_history[0] if retained_history else None
-        oldest_started_at = self._parse_dt(
-            (oldest_retained or {}).get("started_at") or (oldest_retained or {}).get("updated_at")
-        )
-        if oldest_started_at is None:
-            return None
-        return oldest_started_at + timedelta(hours=required_hours)
+        del proveout, campaign_history
+        return None
 
     def _is_soak_maintenance_due(
         self,
@@ -374,14 +306,8 @@ class RuntimeWatchdog:
         proveout_status: str,
         next_due_at: str | None,
     ) -> bool:
-        if preflight_status != "healthy":
-            return False
-        if proveout_status == "pass":
-            return False
-        due_at = self._parse_dt(next_due_at)
-        if due_at is None:
-            return True
-        return due_at <= self._utc_now()
+        del preflight_status, proveout_status, next_due_at
+        return False
 
     def _parse_dt(self, raw: Any) -> datetime | None:
         if not raw:
@@ -403,23 +329,4 @@ class RuntimeWatchdog:
             return default
 
     def _read_soak_campaign_history(self) -> list[dict[str, Any]]:
-        path = self.state_dir / "soak_campaign_history.jsonl"
-        if not path.exists():
-            return []
-        items: list[dict[str, Any]] = []
-        try:
-            raw_lines = path.read_text(encoding="utf-8-sig").splitlines()
-        except OSError:
-            return []
-        for raw in raw_lines:
-            line = raw.strip()
-            if not line:
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(payload, dict):
-                items.append(payload)
-        items.sort(key=lambda item: str(item.get("updated_at") or ""))
-        return items
+        return []

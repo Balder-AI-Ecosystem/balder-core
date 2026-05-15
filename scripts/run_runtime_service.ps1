@@ -13,8 +13,21 @@ $statePath = Join-Path $repoRoot "runtime\state\runtime_service_status.json"
 $bootstrapStatePath = Join-Path $repoRoot "runtime\state\runtime_bootstrap_status.json"
 $logDir = Join-Path $repoRoot "runtime\logs"
 $logPath = Join-Path $logDir "runtime_service_supervisor.log"
+$venvPythonPath = Join-Path $repoRoot "venv\Scripts\python.exe"
+
+# Allow Ollama to accept requests from the local API process.
+$env:OLLAMA_ORIGINS = "*"
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+
+function Resolve-PythonExe {
+    if (Test-Path $venvPythonPath) {
+        return $venvPythonPath
+    }
+    return (Get-Command python.exe -ErrorAction Stop).Source
+}
+
+$pythonExe = Resolve-PythonExe
 
 if (Test-Path $runtimeConfigPath) {
     $runtimeConfig = Get-Content $runtimeConfigPath -Raw | ConvertFrom-Json
@@ -102,7 +115,7 @@ function Invoke-RuntimeBootstrap {
     Add-Content -Path $logPath -Value "[$startedAt] Running runtime bootstrap ($Reason)."
     Push-Location $repoRoot
     try {
-        & python -m ecosystem.runtime.bootstrap --reason $Reason | Out-Null
+        & $pythonExe -m ecosystem.runtime.bootstrap --reason $Reason | Out-Null
         $exitCode = $LASTEXITCODE
     } finally {
         Pop-Location
@@ -168,7 +181,7 @@ try {
         Write-ServiceState -Status "starting" -Message $startMessage -RestartCount $restartCount -LastStartAt $lastStartAt -LastExitCode $lastExitCode -ConsecutiveUnhealthyChecks $consecutiveUnhealthyChecks
         Add-Content -Path $logPath -Value "[$lastStartAt] Starting runtime API on ${ListenHost}:$Port."
 
-        $apiProcess = Start-Process -FilePath "python" -ArgumentList @("-m", "uvicorn", "apps.api:app", "--host", $ListenHost, "--port", "$Port") -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
+        $apiProcess = Start-Process -FilePath $pythonExe -ArgumentList @("-m", "uvicorn", "apps.api:app", "--host", $ListenHost, "--port", "$Port") -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
         while (-not $apiProcess.HasExited) {
             if (Test-HealthyEndpoint) {
                 $consecutiveUnhealthyChecks = 0

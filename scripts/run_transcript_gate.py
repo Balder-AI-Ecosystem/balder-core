@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ecosystem.evals import TranscriptGradeRunner
+from ecosystem.evaluation_layer.benchmarks import TranscriptGradeRunner
 from scripts.gate_refresh import refresh_transcript_gate_from_artifacts
 
 

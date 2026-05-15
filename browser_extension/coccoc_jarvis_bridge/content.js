@@ -1,8 +1,38 @@
-const RUNTIME_BASE = "http://127.0.0.1:8002/browser-extension";
+const DEFAULT_RUNTIME_BASE = "http://127.0.0.1:8002/browser-extension";
 const SESSION_KEY = "jarvisBrowserBridgeSessionId";
+const API_KEY_STORAGE_KEY = "jarvisBrowserBridgeApiKey";
+const RUNTIME_BASE_STORAGE_KEY = "jarvisBrowserBridgeRuntimeBase";
 const POLL_INTERVAL_MS = 1500;
 const HEARTBEAT_INTERVAL_MS = 2000;
 let activeCommandId = "";
+
+function normalizeRuntimeBase(value) {
+  const candidate = String(value || "").trim() || DEFAULT_RUNTIME_BASE;
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return DEFAULT_RUNTIME_BASE;
+  }
+  if (parsed.protocol !== "http:") {
+    return DEFAULT_RUNTIME_BASE;
+  }
+  const hostname = String(parsed.hostname || "").toLowerCase();
+  if (hostname !== "127.0.0.1") {
+    return DEFAULT_RUNTIME_BASE;
+  }
+  if (String(parsed.port || "8002") !== "8002") {
+    return DEFAULT_RUNTIME_BASE;
+  }
+  const path = parsed.pathname.replace(/\/+$/, "") || "/browser-extension";
+  if (path !== "/browser-extension") {
+    return DEFAULT_RUNTIME_BASE;
+  }
+  parsed.pathname = "/browser-extension";
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.toString().replace(/\/$/, "");
+}
 
 function normalize(value) {
   return String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -27,6 +57,14 @@ function collectElements() {
         .replace(/\s+/g, " ")
         .trim(),
       type: String(element.getAttribute("type") || "").trim(),
+      name: String(element.getAttribute("name") || "").trim(),
+      placeholder: String(element.getAttribute("placeholder") || "").trim(),
+      required: Boolean(element.required || element.getAttribute("aria-required") === "true"),
+      checked: Boolean(element.checked),
+      options:
+        String(element.tagName || "").toLowerCase() === "select"
+          ? Array.from(element.options || []).map((option) => String(option.textContent || option.value || "").trim()).filter(Boolean).slice(0, 40)
+          : [],
     }))
     .filter((item) => item.label);
 }
@@ -59,10 +97,29 @@ async function getSessionId() {
   return created;
 }
 
+async function getRuntimeBase() {
+  const stored = await chrome.storage.local.get([RUNTIME_BASE_STORAGE_KEY]);
+  return normalizeRuntimeBase(stored[RUNTIME_BASE_STORAGE_KEY]);
+}
+
+async function getRuntimeHeaders(includeJsonBody = false) {
+  const stored = await chrome.storage.local.get([API_KEY_STORAGE_KEY]);
+  const apiKey = String(stored[API_KEY_STORAGE_KEY] || "").trim();
+  const headers = {};
+  if (includeJsonBody) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (apiKey) {
+    headers["X-API-Key"] = apiKey;
+  }
+  return headers;
+}
+
 async function postJson(url, payload) {
+  const headers = await getRuntimeHeaders(true);
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(payload),
   });
   return response.json();
@@ -71,7 +128,8 @@ async function postJson(url, payload) {
 async function heartbeat(sessionId) {
   const snapshot = buildSnapshot();
   snapshot.session_id = sessionId;
-  await postJson(`${RUNTIME_BASE}/session`, snapshot);
+  const runtimeBase = await getRuntimeBase();
+  await postJson(`${runtimeBase}/session`, snapshot);
 }
 
 function findClickableTarget(labelVariants) {
@@ -107,8 +165,9 @@ function findClickableTarget(labelVariants) {
 function findFieldTarget(labelVariants) {
   const normalizedTargets = labelVariants.map((item) => normalize(item)).filter(Boolean);
   if (!normalizedTargets.length) {
-    return null;
+    return { target: null, reason: "missing_label" };
   }
+  const matches = [];
   const labels = Array.from(document.querySelectorAll("label"));
   for (const label of labels) {
     const labelText = normalize(label.innerText || label.textContent || "");
@@ -116,18 +175,20 @@ function findFieldTarget(labelVariants) {
       continue;
     }
     if (label.control) {
-      return label.control;
+      matches.push(label.control);
+      continue;
     }
     const forId = label.getAttribute("for");
     if (forId) {
       const linked = document.getElementById(forId);
       if (linked) {
-        return linked;
+        matches.push(linked);
       }
     }
   }
-  return (
-    Array.from(document.querySelectorAll('input, textarea, [contenteditable="true"]')).find((element) => {
+  if (!matches.length) {
+    matches.push(
+      ...Array.from(document.querySelectorAll('input, textarea, select, [contenteditable="true"]')).filter((element) => {
       const text = normalize(
         element.getAttribute("aria-label") ||
           element.getAttribute("placeholder") ||
@@ -137,12 +198,25 @@ function findFieldTarget(labelVariants) {
           ""
       );
       return text && normalizedTargets.some((target) => text === target || text.includes(target) || target.includes(text));
-    }) || null
-  );
+      })
+    );
+  }
+  const uniqueMatches = Array.from(new Set(matches)).filter(Boolean);
+  if (uniqueMatches.length > 1) {
+    return {
+      target: null,
+      reason: "ambiguous",
+      alternatives: uniqueMatches
+        .map((element) => normalize(element.getAttribute("aria-label") || element.getAttribute("placeholder") || element.getAttribute("name") || element.id || element.value || element.tagName || "field"))
+        .slice(0, 5),
+    };
+  }
+  return { target: uniqueMatches[0] || null, reason: uniqueMatches.length ? "matched" : "not_found" };
 }
 
 async function completeCommand(sessionId, commandId, status, detail, evidence) {
-  await postJson(`${RUNTIME_BASE}/commands/${encodeURIComponent(commandId)}/complete`, {
+  const runtimeBase = await getRuntimeBase();
+  await postJson(`${runtimeBase}/commands/${encodeURIComponent(commandId)}/complete`, {
     session_id: sessionId,
     status,
     detail,
@@ -168,10 +242,13 @@ async function executeCommand(sessionId, command) {
     return;
   }
   if (command.command_type === "click_text") {
-    const target = findClickableTarget(Array.isArray(payload.label_variants) ? payload.label_variants : [payload.label || ""]);
+    const targetMatch = findClickableTarget(Array.isArray(payload.label_variants) ? payload.label_variants : [payload.label || ""]);
+    const target = targetMatch.target;
     if (!target) {
       await completeCommand(sessionId, commandId, "blocked", "Could not locate a clickable target in the extension tab.", {
         label: String(payload.label || ""),
+        reason: String(targetMatch.reason || "not_found"),
+        alternatives: Array.isArray(targetMatch.alternatives) ? targetMatch.alternatives : [],
         via: "browser_extension",
       });
       return;
@@ -200,10 +277,13 @@ async function executeCommand(sessionId, command) {
     return;
   }
   if (command.command_type === "fill_field") {
-    const field = findFieldTarget(Array.isArray(payload.label_variants) ? payload.label_variants : [payload.label || ""]);
+    const fieldMatch = findFieldTarget(Array.isArray(payload.label_variants) ? payload.label_variants : [payload.label || ""]);
+    const field = fieldMatch.target;
     if (!field) {
       await completeCommand(sessionId, commandId, "blocked", "Could not locate a fillable target in the extension tab.", {
         label: String(payload.label || ""),
+        reason: String(fieldMatch.reason || "not_found"),
+        alternatives: Array.isArray(fieldMatch.alternatives) ? fieldMatch.alternatives : [],
         via: "browser_extension",
       });
       return;
@@ -212,7 +292,20 @@ async function executeCommand(sessionId, command) {
     if (typeof field.focus === "function") {
       field.focus();
     }
-    if (field.isContentEditable) {
+    if (String(field.tagName || "").toLowerCase() === "select") {
+      const wanted = normalize(payload.value || "");
+      const option = Array.from(field.options || []).find((item) => normalize(item.value) === wanted || normalize(item.textContent) === wanted);
+      if (!option) {
+        await completeCommand(sessionId, commandId, "blocked", "Could not locate a matching select option in the extension tab.", {
+          label: String(payload.label || ""),
+          value: String(payload.value || ""),
+          reason: "option_not_found",
+          via: "browser_extension",
+        });
+        return;
+      }
+      field.value = option.value;
+    } else if (field.isContentEditable) {
       field.textContent = String(payload.value || "");
     } else {
       field.value = String(payload.value || "");
@@ -251,8 +344,10 @@ async function pollCommands(sessionId) {
   if (document.visibilityState === "hidden") {
     return;
   }
-  const url = `${RUNTIME_BASE}/commands/next?session_id=${encodeURIComponent(sessionId)}&url=${encodeURIComponent(location.href)}&title=${encodeURIComponent(document.title || "")}`;
-  const response = await fetch(url);
+  const runtimeBase = await getRuntimeBase();
+  const url = `${runtimeBase}/commands/next?session_id=${encodeURIComponent(sessionId)}&url=${encodeURIComponent(location.href)}&title=${encodeURIComponent(document.title || "")}`;
+  const headers = await getRuntimeHeaders();
+  const response = await fetch(url, { headers });
   const payload = await response.json();
   const commandId = String(payload.command_id || "");
   if (!commandId || commandId === activeCommandId) {

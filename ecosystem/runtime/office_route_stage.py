@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+from typing import Any
+
+
+def resolve_office_route(
+    *,
+    route_envelope: dict[str, Any] | None,
+    office_route_from_envelope,
+):
+    return office_route_from_envelope(route_envelope)
+
+
+def resolve_office_route_with_compat_fallback(
+    *,
+    message: str,
+    route_envelope: dict[str, Any] | None,
+    prior_turns: list[dict[str, Any]],
+    pending_send: dict[str, Any] | None,
+    pending_calendar_event: dict[str, Any] | None,
+    pending_reminder: dict[str, Any] | None,
+    latest_office_action,
+    is_confirmation_only,
+    office_route_from_envelope,
+    plan_office_route,
+    looks_like_cancel_send,
+    looks_like_confirm_send,
+    looks_like_cancel_calendar_event,
+    looks_like_confirm_calendar_event,
+    looks_like_cancel_reminder,
+    looks_like_confirm_reminder,
+    looks_like_email_triage_request,
+    looks_like_draft_reply_request,
+    normalize,
+    looks_like_drive_summary_request,
+    looks_like_calendar_agenda_request,
+    looks_like_followup_draft_reply,
+    looks_like_followup_detail,
+    extract_create_calendar_request,
+    extract_reminder_request,
+    looks_like_daily_brief_request,
+    extract_email_stats_request,
+    extract_email_triage_request,
+    extract_calendar_agenda_request,
+    extract_meeting_notes_request,
+    extract_document_compose_request,
+    extract_meeting_prep_request,
+    extract_drive_summary_request,
+    extract_draft_reply_request,
+    extract_send_email_request,
+    extract_open_email_ui_request,
+    extract_compose_email_ui_request,
+):
+    route = resolve_office_route(
+        route_envelope=route_envelope,
+        office_route_from_envelope=office_route_from_envelope,
+    )
+    if route is not None:
+        return route
+    return plan_office_route(
+        message=message,
+        prior_turns=prior_turns,
+        pending_send=pending_send,
+        pending_calendar_event=pending_calendar_event,
+        pending_reminder=pending_reminder,
+        latest_office_action=latest_office_action,
+        is_confirmation_only=is_confirmation_only,
+        looks_like_cancel_send=looks_like_cancel_send,
+        looks_like_confirm_send=looks_like_confirm_send,
+        looks_like_cancel_calendar_event=looks_like_cancel_calendar_event,
+        looks_like_confirm_calendar_event=looks_like_confirm_calendar_event,
+        looks_like_cancel_reminder=looks_like_cancel_reminder,
+        looks_like_confirm_reminder=looks_like_confirm_reminder,
+        looks_like_email_triage_request=looks_like_email_triage_request,
+        looks_like_draft_reply_request=looks_like_draft_reply_request,
+        normalize=normalize,
+        looks_like_drive_summary_request=looks_like_drive_summary_request,
+        looks_like_calendar_agenda_request=looks_like_calendar_agenda_request,
+        looks_like_followup_draft_reply=looks_like_followup_draft_reply,
+        looks_like_followup_detail=looks_like_followup_detail,
+        extract_create_calendar_request=extract_create_calendar_request,
+        extract_reminder_request=extract_reminder_request,
+        looks_like_daily_brief_request=looks_like_daily_brief_request,
+        extract_email_stats_request=extract_email_stats_request,
+        extract_email_triage_request=extract_email_triage_request,
+        extract_calendar_agenda_request=extract_calendar_agenda_request,
+        extract_meeting_notes_request=extract_meeting_notes_request,
+        extract_document_compose_request=extract_document_compose_request,
+        extract_meeting_prep_request=extract_meeting_prep_request,
+        extract_drive_summary_request=extract_drive_summary_request,
+        extract_draft_reply_request=extract_draft_reply_request,
+        extract_send_email_request=extract_send_email_request,
+        extract_open_email_ui_request=extract_open_email_ui_request,
+        extract_compose_email_ui_request=extract_compose_email_ui_request,
+    )
